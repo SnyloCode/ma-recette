@@ -1,0 +1,937 @@
+/* Ma Recette — Étape 1 : écran de comptage du jour */
+
+:root {
+  --green: #2fac49;
+  --green-btn-top: #2da845;
+  --green-btn-bottom: #23943b;
+  --green-strong: #229038;
+  --green-deep: #1c7d35;
+  --green-soft: #d5f2d0;
+  --green-tint: #edf8ec;
+
+  --blue: #abe4fc;
+  --blue-press: #8dd8fa;
+  --blue-ink: #0b4b89;
+
+  --ink: #0d120f;
+  --muted: #5d6a62;
+  --line: #e1e8e3;
+
+  --grey-btn: #e1e4e2;
+  --grey-press: #d3d7d5;
+  --grey-off: #eef1ef;
+  --grey-off-ink: #7f8c84;
+
+  --surface: #ffffff;
+  --radius-quick: clamp(15px, 4.6vw, 20px);
+  --radius-action: clamp(17px, 5.2vw, 23px);
+  --pad-x: clamp(14px, 4.8vw, 24px);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: #eaf0eb;
+  color: var(--ink);
+  font-family: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+button,
+.key {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+button:focus-visible {
+  outline: 3px solid #0c4f8e;
+  outline-offset: 3px;
+}
+
+.add-btn:focus-visible,
+.sheet-confirm:focus-visible {
+  outline-color: #153f26;
+}
+
+/* ---------- Structure générale ---------- */
+
+.app {
+  width: 100%;
+  max-width: 460px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding:
+    calc(env(safe-area-inset-top, 0px) + clamp(10px, 2.4dvh, 22px))
+    var(--pad-x)
+    calc(env(safe-area-inset-bottom, 0px) + clamp(10px, 2.4dvh, 22px));
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 2.6vw, 12px);
+  min-width: 0;
+}
+
+.brand-logo {
+  display: block;
+  flex: none;
+  width: clamp(38px, 11.5vw, 48px);
+  height: auto;
+}
+
+.brand h1 {
+  margin: 0;
+  font-size: clamp(1.42rem, 6.4vw, 1.86rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  white-space: nowrap;
+}
+
+.header-gear {
+  flex: none;
+  display: block;
+  width: clamp(26px, 7.2vw, 32px);
+  margin-right: clamp(0px, 1vw, 4px);
+  color: #676e69;
+}
+
+.header-gear svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.main {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-top: clamp(8px, 1.8dvh, 16px);
+  padding-bottom: clamp(16px, 12dvh, 100px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(14px, 2.7dvh, 24px);
+}
+
+/* ---------- Anneau et total ---------- */
+
+.ring-section {
+  flex: none;
+  display: flex;
+  justify-content: center;
+}
+
+.ring-wrap {
+  position: relative;
+  width: clamp(150px, min(68vw, 34dvh), 270px);
+  aspect-ratio: 1;
+  container-type: inline-size;
+}
+
+.progress-ring {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ring-track,
+.ring-progress {
+  fill: none;
+  stroke-width: 24;
+}
+
+.ring-track {
+  stroke: var(--green-soft);
+}
+
+.ring-progress {
+  stroke: var(--green);
+  stroke-linecap: round;
+  opacity: 0;
+  transition:
+    stroke-dashoffset 0.55s cubic-bezier(0.2, 0.75, 0.25, 1),
+    opacity 0.2s ease;
+}
+
+.ring-content {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  text-align: center;
+  pointer-events: none;
+}
+
+.total {
+  margin: 0;
+  max-width: 100%;
+  color: #0b100d;
+  font-size: clamp(0.72rem, var(--total-size, 16.5cqw), 3.05rem);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+}
+
+.ring-divider {
+  display: block;
+  width: clamp(74px, 57cqw, 156px);
+  height: 1.5px;
+  margin: clamp(7px, 2.5cqw, 12px) 0 clamp(6px, 2.3cqw, 11px);
+  border-radius: 999px;
+  background: #d4dbd6;
+}
+
+.record-status {
+  margin: 0;
+  max-width: 100%;
+  color: #0d1310;
+  font-size: clamp(0.8rem, var(--status-size, 7.3cqw), 1.32rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+}
+
+.record-status.is-record {
+  color: var(--green-deep);
+  animation: record-pop 0.35s ease-out both;
+}
+
+@keyframes record-pop {
+  from {
+    opacity: 0.35;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* ---------- Ajouts rapides ---------- */
+
+.quick-adds {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(8px, 1.6dvh, 12px) clamp(8px, 2.4vw, 11px);
+}
+
+.quick-btn {
+  min-width: 0;
+  height: clamp(48px, 8dvh, 64px);
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--radius-quick);
+  background: var(--blue);
+  color: var(--blue-ink);
+  font-size: clamp(1.18rem, 5.3vw, 1.55rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    background-color 0.15s ease,
+    transform 0.08s ease;
+}
+
+/* ---------- Ajout libre et annulation ---------- */
+
+.actions {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(10px, 3vw, 14px);
+}
+
+.action-btn {
+  min-width: 0;
+  height: clamp(64px, 10dvh, 86px);
+  border: 0;
+  border-radius: var(--radius-action);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    background-color 0.15s ease,
+    box-shadow 0.1s ease,
+    transform 0.08s ease;
+}
+
+.add-btn {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: linear-gradient(180deg, var(--green-btn-top) 0%, var(--green-btn-bottom) 100%);
+  color: #ffffff;
+  box-shadow:
+    0 3px 0 #1e8536,
+    0 7px 16px rgba(43, 164, 68, 0.2);
+}
+
+.add-btn svg {
+  display: block;
+  width: clamp(36px, 10.5vw, 46px);
+  height: auto;
+}
+
+.add-btn svg path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.7;
+  stroke-linecap: round;
+}
+
+.undo-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(7px, 2.4vw, 12px);
+  padding: 4px clamp(8px, 2.6vw, 14px);
+  background: var(--grey-btn);
+  color: #222824;
+  overflow: hidden;
+}
+
+.undo-icon {
+  flex: none;
+  width: clamp(27px, 7.4vw, 36px);
+  height: auto;
+}
+
+.undo-icon path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.undo-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(1rem, 4.35vw, 1.32rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.undo-btn.is-empty .undo-icon {
+  width: clamp(25px, 6.8vw, 32px);
+}
+
+.undo-btn[data-amount-size="long"] .undo-copy {
+  font-size: clamp(0.86rem, 3.7vw, 1.1rem);
+}
+
+.undo-btn[data-amount-size="xlong"] .undo-copy {
+  font-size: clamp(0.62rem, 2.6vw, 0.86rem);
+}
+
+.undo-btn:disabled {
+  background: var(--grey-off);
+  color: var(--grey-off-ink);
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* ---------- Clavier numérique ---------- */
+
+.keypad-overlay[hidden] {
+  display: none;
+}
+
+.keypad-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(9, 22, 13, 0.48);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  overscroll-behavior: contain;
+  animation: overlay-in 0.2s ease-out both;
+}
+
+.keypad-sheet {
+  width: 100%;
+  max-width: 460px;
+  max-height: 96vh;
+  max-height: 96dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding:
+    clamp(7px, 1.3dvh, 10px)
+    clamp(14px, 5vw, 22px)
+    calc(env(safe-area-inset-bottom, 0px) + clamp(12px, 2.4dvh, 20px));
+  border-radius: clamp(22px, 7vw, 30px) clamp(22px, 7vw, 30px) 0 0;
+  background: var(--surface);
+  box-shadow: 0 -18px 50px rgba(0, 0, 0, 0.2);
+  outline: none;
+  animation: sheet-in 0.28s cubic-bezier(0.2, 0.8, 0.25, 1) both;
+}
+
+.sheet-handle {
+  width: 42px;
+  height: 5px;
+  margin: 0 auto clamp(6px, 1.3dvh, 10px);
+  border-radius: 999px;
+  background: #dde5df;
+}
+
+.sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: clamp(4px, 1dvh, 8px);
+}
+
+.sheet-header h2 {
+  margin: 0;
+  font-size: clamp(1.12rem, 4.8vw, 1.35rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.close-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: clamp(40px, 11vw, 44px);
+  height: clamp(40px, 11vw, 44px);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #f0f4f1;
+  color: #263029;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    transform 0.08s ease;
+}
+
+.close-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.close-btn svg path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.keypad-display-wrap {
+  margin-bottom: clamp(6px, 1.2dvh, 10px);
+  padding: clamp(2px, 0.8dvh, 8px) 6px clamp(5px, 1.2dvh, 10px);
+  border-bottom: 2px solid #e5ece7;
+  text-align: center;
+}
+
+.keypad-display {
+  display: block;
+  color: var(--ink);
+  font-size: clamp(1.9rem, 9.2vw, 2.6rem);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+.keypad-display[data-size="md"] {
+  font-size: clamp(1.65rem, 7.6vw, 2.2rem);
+}
+
+.keypad-display[data-size="sm"] {
+  font-size: clamp(1.35rem, 6.2vw, 1.8rem);
+}
+
+.keypad-display[data-size="xs"] {
+  font-size: clamp(1.05rem, 4.9vw, 1.4rem);
+}
+
+.keypad-display.is-empty {
+  color: #6f7d75;
+}
+
+.keypad-hint {
+  min-height: 1.35em;
+  margin: clamp(4px, 0.8dvh, 8px) 0 0;
+  color: var(--muted);
+  font-size: clamp(0.82rem, 3.4vw, 0.92rem);
+  line-height: 1.35;
+}
+
+.keypad-hint.is-error {
+  color: #b23b2b;
+  font-weight: 700;
+}
+
+.keypad-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(7px, 1.3dvh, 10px);
+  margin: clamp(6px, 1.2dvh, 10px) 0 clamp(10px, 1.8dvh, 14px);
+}
+
+.key {
+  display: grid;
+  place-items: center;
+  height: clamp(46px, 7.4dvh, 58px);
+  padding: 0;
+  border: 0;
+  border-radius: clamp(13px, 4vw, 17px);
+  background: #f1f5f2;
+  color: #142019;
+  font-size: clamp(1.3rem, 5.8vw, 1.6rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  box-shadow: inset 0 -2px 0 rgba(18, 52, 31, 0.07);
+  transition:
+    background-color 0.12s ease,
+    transform 0.08s ease;
+}
+
+.key--fn {
+  background: #e9f5ea;
+  color: #238d3b;
+}
+
+.key--clear {
+  font-size: clamp(1.08rem, 4.2vw, 1.28rem);
+  letter-spacing: 0.02em;
+}
+
+.key svg {
+  display: block;
+  width: clamp(24px, 6.4vw, 28px);
+  height: auto;
+}
+
+.key svg path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sheet-confirm {
+  width: 100%;
+  height: clamp(50px, 7.8dvh, 58px);
+  padding: 0 12px;
+  overflow: hidden;
+  border: 0;
+  border-radius: clamp(15px, 4.5vw, 19px);
+  background: linear-gradient(180deg, var(--green-btn-top) 0%, var(--green-btn-bottom) 100%);
+  color: #ffffff;
+  font-size: clamp(1.05rem, 4.3vw, 1.2rem);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow:
+    0 3px 0 #1e8536,
+    0 6px 14px rgba(43, 164, 68, 0.18);
+  transition:
+    background-color 0.15s ease,
+    box-shadow 0.1s ease,
+    transform 0.08s ease;
+}
+
+.sheet-confirm:disabled {
+  background: #e4eae6;
+  color: #96a29a;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* ---------- États pressés / survol ---------- */
+
+@media (hover: hover) {
+  .quick-btn:hover {
+    background: #98defb;
+  }
+
+  .undo-btn:not(:disabled):hover {
+    background: #d9dddb;
+  }
+
+  .add-btn:hover,
+  .sheet-confirm:not(:disabled):hover {
+    background: linear-gradient(180deg, #2aa744 0%, #218d39 100%);
+  }
+
+  .key:hover {
+    background: #e9efeb;
+  }
+
+  .key--fn:hover {
+    background: #dff0e1;
+  }
+
+  .close-btn:hover {
+    background: #e6ece8;
+  }
+}
+
+.quick-btn:active {
+  background: var(--blue-press);
+  transform: scale(0.97);
+}
+
+.undo-btn:not(:disabled):active {
+  background: var(--grey-press);
+  transform: scale(0.97);
+}
+
+.add-btn:active {
+  background: var(--green-strong);
+  box-shadow: 0 1px 0 #1e8536;
+  transform: translateY(2px);
+}
+
+.key:active {
+  background: #e1e9e3;
+  transform: scale(0.97);
+}
+
+.key--fn:active {
+  background: #d5ebd8;
+}
+
+.sheet-confirm:not(:disabled):active {
+  background: var(--green-strong);
+  box-shadow: 0 1px 0 #1e8536;
+  transform: translateY(2px);
+}
+
+.close-btn:active {
+  background: #e1e8e3;
+  transform: scale(0.94);
+}
+
+/* ---------- Animations ---------- */
+
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+/* ---------- Petits écrans ---------- */
+
+@media (max-height: 600px) {
+  .app {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 8px);
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+  }
+
+  .main {
+    padding-top: 4px;
+    gap: 10px;
+  }
+
+  .ring-wrap {
+    width: clamp(140px, min(64vw, 32dvh), 220px);
+  }
+
+  .quick-btn {
+    height: 46px;
+  }
+
+  .action-btn {
+    height: 58px;
+  }
+
+  .key {
+    height: 44px;
+  }
+
+  .keypad-sheet {
+    padding-top: 6px;
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+  }
+
+  .sheet-confirm {
+    height: 47px;
+  }
+}
+
+/* ---------- Téléphone en paysage (écrans très bas) ---------- */
+
+@media (orientation: landscape) and (max-height: 430px) {
+  .app {
+    max-width: 720px;
+    padding-top: calc(env(safe-area-inset-top, 0px) + 8px);
+    padding-right: max(var(--pad-x), env(safe-area-inset-right, 0px));
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+    padding-left: max(var(--pad-x), env(safe-area-inset-left, 0px));
+  }
+
+  .topbar {
+    width: 100%;
+    max-width: 680px;
+    margin: 0 auto;
+  }
+
+  .main {
+    width: 100%;
+    max-width: 680px;
+    margin: 0 auto;
+    padding-top: 4px;
+    padding-bottom: 0;
+    display: grid;
+    grid-template-columns: auto minmax(0, 430px);
+    grid-template-rows: auto auto;
+    align-content: center;
+    justify-content: center;
+    align-items: center;
+    column-gap: clamp(16px, 4vw, 32px);
+    row-gap: 10px;
+  }
+
+  .ring-section {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+
+  .ring-wrap {
+    width: clamp(136px, 37dvh, 168px);
+  }
+
+  .total {
+    font-size: clamp(0.6rem, var(--total-size, 16.5cqw), 3.05rem);
+  }
+
+  .record-status {
+    font-size: clamp(0.62rem, var(--status-size, 7.3cqw), 1.32rem);
+  }
+
+  .quick-adds {
+    grid-column: 2;
+    grid-row: 1;
+    width: 100%;
+    gap: 7px 8px;
+  }
+
+  .quick-btn {
+    height: clamp(44px, 12dvh, 46px);
+    border-radius: 14px;
+    font-size: clamp(1.05rem, 2.4vw, 1.3rem);
+  }
+
+  .actions {
+    grid-column: 2;
+    grid-row: 2;
+    width: 100%;
+    gap: 9px;
+  }
+
+  .action-btn {
+    height: clamp(46px, 14dvh, 58px);
+    border-radius: 16px;
+  }
+
+  .add-btn svg {
+    width: 30px;
+  }
+
+  .undo-icon {
+    width: 26px;
+  }
+
+  .undo-copy {
+    font-size: clamp(0.94rem, 2.1vw, 1.1rem);
+  }
+
+  /* Le clavier devient un panneau centré sur deux colonnes. */
+  .keypad-overlay {
+    align-items: center;
+    padding: 8px;
+  }
+
+  .keypad-sheet {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    grid-template-rows: auto auto auto;
+    align-items: center;
+    column-gap: clamp(14px, 3vw, 28px);
+    row-gap: 6px;
+    width: min(100%, 720px);
+    max-width: 720px;
+    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
+    padding: 12px clamp(14px, 3vw, 24px);
+    border-radius: 22px;
+  }
+
+  .sheet-handle {
+    display: none;
+  }
+
+  .sheet-header {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    margin-bottom: 0;
+  }
+
+  .close-btn {
+    width: 38px;
+    height: 38px;
+  }
+
+  .keypad-display-wrap {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: center;
+    margin-bottom: 0;
+    padding: 0 4px;
+    border-bottom: 0;
+  }
+
+  .keypad-display {
+    font-size: clamp(1.8rem, 5.6vh, 2.5rem);
+  }
+
+  .keypad-display[data-size="md"] {
+    font-size: clamp(1.5rem, 4.8vh, 2.1rem);
+  }
+
+  .keypad-display[data-size="sm"] {
+    font-size: clamp(1.2rem, 4vh, 1.7rem);
+  }
+
+  .keypad-display[data-size="xs"] {
+    font-size: clamp(0.98rem, 3.4vh, 1.35rem);
+  }
+
+  .keypad-grid {
+    grid-column: 2;
+    grid-row: 2 / span 2;
+    margin: 0;
+    gap: 6px;
+  }
+
+  .key {
+    height: clamp(44px, 12dvh, 50px);
+    border-radius: 12px;
+    font-size: clamp(1.15rem, 4.8vh, 1.45rem);
+  }
+
+  .sheet-confirm {
+    grid-column: 1;
+    grid-row: 3;
+    height: clamp(42px, 12dvh, 48px);
+    border-radius: 14px;
+    font-size: clamp(0.98rem, 3.4vh, 1.1rem);
+  }
+}
+
+/* ---------- Confort visuel ---------- */
+
+body.is-modal-open {
+  overflow: hidden;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (min-width: 520px) {
+  body {
+    background:
+      radial-gradient(circle at 50% 0%, #f4f8f4 0%, #e7eee8 70%);
+  }
+
+  .app {
+    box-shadow: 0 0 60px rgba(28, 67, 43, 0.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="Ma Recette : comptez simplement votre recette du jour en francs CFA.">
+  <title>Ma Recette</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-logo" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+          <rect x="17" y="31" width="30" height="28" rx="2" fill="#474d49"/>
+          <rect x="25" y="43" width="9" height="16" rx="1" fill="#ffffff"/>
+          <rect x="39" y="41" width="6" height="18" rx="1" fill="#b7e8b5"/>
+          <path d="M14 7h7.2L15.8 29a5.4 5.5 0 0 1-10.8 0L14 7Z" fill="#58bb62"/>
+          <path d="M21.2 7h7.2l-1.8 22a5.4 5.5 0 0 1-10.8 0l5.4-22Z" fill="#a9e4a8"/>
+          <path d="M28.4 7h7.2l1.8 22a5.4 5.5 0 0 1-10.8 0l1.8-22Z" fill="#3fae50"/>
+          <path d="M35.6 7h7.2l5.4 22a5.4 5.5 0 0 1-10.8 0l-1.8-22Z" fill="#a9e4a8"/>
+          <path d="M42.8 7H50l9 22a5.4 5.5 0 0 1-10.8 0l-5.4-22Z" fill="#58bb62"/>
+        </svg>
+        <h1>Ma Recette</h1>
+      </div>
+
+      <!-- Icône décorative : les réglages ne font pas partie de cette étape. -->
+      <span class="header-gear" aria-hidden="true">
+        <svg viewBox="0 0 24 24" focusable="false">
+          <g fill="currentColor">
+            <rect x="10.6" y="1.6" width="2.8" height="5.4" rx="1.4"/>
+            <rect x="10.6" y="1.6" width="2.8" height="5.4" rx="1.4" transform="rotate(45 12 12)"/>
+            <rect x="10.6" y="1.6" width="2.8" height="5.4" rx="1.4" transform="rotate(90 12 12)"/>
+            <rect x="10.6" y="1.6" width="2.8" height="5.4" rx="1.4" transform="rotate(135 12 12)"/>
+            <rect x="10.6" y="1.6" width="2.8" height="5.4" rx="1.4" transform="rotate(180 12 12)"/>
+            <rect x="10.6" y="1.6" width="2.8" height="5.4" rx="1.4" transform="rotate(225 12 12)"/>
+            <rect x="10.6" y="1.6" width="2.8" height="5.4" rx="1.4" transform="rotate(270 12 12)"/>
+            <rect x="10.6" y="1.6" width="2.8" height="5.4" rx="1.4" transform="rotate(315 12 12)"/>
+            <circle cx="12" cy="12" r="6.6"/>
+          </g>
+          <circle cx="12" cy="12" r="2.9" fill="#ffffff"/>
+        </svg>
+      </span>
+    </header>
+
+    <main class="main">
+      <section class="ring-section" aria-label="Recette du jour">
+        <div class="ring-wrap" id="ringWrap">
+          <svg class="progress-ring" viewBox="0 0 240 240" aria-hidden="true" focusable="false">
+            <circle class="ring-track" cx="120" cy="120" r="96"/>
+            <circle class="ring-progress" id="ringProgress" cx="120" cy="120" r="96"
+                    pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"
+                    transform="rotate(-90 120 120)"/>
+          </svg>
+          <div class="ring-content">
+            <p class="total" id="totalDisplay">0 F</p>
+            <span class="ring-divider" aria-hidden="true"></span>
+            <p class="record-status" id="recordStatus">Encore 85 000 F</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="quick-adds" aria-label="Ajouts rapides">
+        <button class="quick-btn" type="button" data-amount="300" aria-label="Ajouter 300 francs CFA">+300</button>
+        <button class="quick-btn" type="button" data-amount="500" aria-label="Ajouter 500 francs CFA">+500</button>
+        <button class="quick-btn" type="button" data-amount="1000" aria-label="Ajouter 1 000 francs CFA">+1 000</button>
+        <button class="quick-btn" type="button" data-amount="2000" aria-label="Ajouter 2 000 francs CFA">+2 000</button>
+        <button class="quick-btn" type="button" data-amount="5000" aria-label="Ajouter 5 000 francs CFA">+5 000</button>
+        <button class="quick-btn" type="button" data-amount="10000" aria-label="Ajouter 10 000 francs CFA">+10 000</button>
+      </section>
+
+      <section class="actions" aria-label="Actions sur la recette">
+        <button class="action-btn add-btn" id="openKeypadBtn" type="button"
+                aria-label="Ajouter un montant libre" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M12 4.5v15M4.5 12h15"/>
+          </svg>
+        </button>
+
+        <button class="action-btn undo-btn is-empty" id="undoBtn" type="button" disabled
+                aria-label="Annuler (aucun ajout à annuler)">
+          <svg class="undo-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M9 14 4 9l5-5"/>
+            <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>
+          </svg>
+          <span class="undo-copy">
+            <span class="undo-word">Annuler</span>
+            <span class="undo-amount" id="undoAmount" hidden></span>
+          </span>
+        </button>
+      </section>
+    </main>
+  </div>
+
+  <div class="keypad-overlay" id="keypadOverlay" hidden>
+    <section class="keypad-sheet" id="keypadSheet" role="dialog" aria-modal="true"
+             aria-labelledby="keypadTitle" aria-describedby="keypadHint" tabindex="-1">
+      <div class="sheet-handle" aria-hidden="true"></div>
+
+      <div class="sheet-header">
+        <h2 id="keypadTitle">Ajouter un montant</h2>
+        <button class="close-btn" id="closeKeypadBtn" type="button" aria-label="Fermer le clavier">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M6 6l12 12M18 6 6 18"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="keypad-display-wrap">
+        <output class="keypad-display is-empty" id="keypadDisplay" data-size="normal"
+                aria-live="polite" aria-atomic="true">0 F</output>
+        <p class="keypad-hint" id="keypadHint" aria-live="polite">Saisissez un montant en francs CFA.</p>
+      </div>
+
+      <div class="keypad-grid" role="group" aria-label="Clavier numérique">
+        <button class="key" type="button" data-digit="1">1</button>
+        <button class="key" type="button" data-digit="2">2</button>
+        <button class="key" type="button" data-digit="3">3</button>
+        <button class="key" type="button" data-digit="4">4</button>
+        <button class="key" type="button" data-digit="5">5</button>
+        <button class="key" type="button" data-digit="6">6</button>
+        <button class="key" type="button" data-digit="7">7</button>
+        <button class="key" type="button" data-digit="8">8</button>
+        <button class="key" type="button" data-digit="9">9</button>
+        <button class="key key--fn key--clear" type="button" data-action="clear" aria-label="Tout effacer">C</button>
+        <button class="key" type="button" data-digit="0">0</button>
+        <button class="key key--fn" type="button" data-action="backspace" aria-label="Effacer le dernier chiffre">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7 6-7Z"/>
+            <path d="m12.5 9 5 6M17.5 9l-5 6"/>
+          </svg>
+        </button>
+      </div>
+
+      <button class="sheet-confirm" id="keypadConfirm" type="button" disabled>Ajouter</button>
+    </section>
+  </div>
+
+  <div class="sr-only" id="liveRegion" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>
