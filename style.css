@@ -49,6 +49,10 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 button {
   font: inherit;
   color: inherit;
@@ -66,7 +70,8 @@ button:focus-visible {
 }
 
 .add-btn:focus-visible,
-.sheet-confirm:focus-visible {
+.sheet-confirm:focus-visible,
+.quick-done-btn:focus-visible {
   outline-color: #153f26;
 }
 
@@ -244,13 +249,144 @@ button:focus-visible {
   }
 }
 
-/* ---------- Ajouts rapides ---------- */
+/* ---------- Sommes rapides personnalisables ---------- */
+
+.quick-section {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.quick-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  margin-bottom: clamp(6px, 1.2dvh, 10px);
+}
+
+.quick-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.quick-title {
+  margin: 0;
+  color: #35473c;
+  font-size: clamp(0.82rem, 3.4vw, 0.95rem);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.quick-count {
+  flex: none;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: #eef4f0;
+  color: var(--muted);
+  font-size: clamp(0.68rem, 2.8vw, 0.78rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.quick-icon-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: #e9f5ea;
+  color: #238d3b;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    transform 0.08s ease;
+}
+
+.quick-icon-btn svg {
+  display: block;
+  width: 21px;
+  height: 21px;
+}
+
+.quick-icon-btn svg path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.quick-edit-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.quick-add-btn,
+.quick-done-btn {
+  height: 44px;
+  padding: 0 clamp(8px, 2.4vw, 11px);
+  border: 0;
+  border-radius: 13px;
+  font-size: clamp(0.78rem, 3.25vw, 0.9rem);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    box-shadow 0.1s ease,
+    transform 0.08s ease;
+}
+
+.quick-add-btn {
+  background: #e9f5ea;
+  color: var(--green-deep);
+}
+
+.quick-add-btn:disabled {
+  background: var(--grey-off);
+  color: var(--grey-off-ink);
+  cursor: not-allowed;
+}
+
+.quick-done-btn {
+  background: linear-gradient(180deg, var(--green-btn-top) 0%, var(--green-btn-bottom) 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 0 #1e8536;
+}
 
 .quick-adds {
   flex: none;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(8px, 1.6dvh, 12px) clamp(8px, 2.4vw, 11px);
+}
+
+.app[data-edit-mode="true"] .quick-header {
+  margin-bottom: 15px;
+}
+
+.quick-item {
+  position: relative;
+  min-width: 0;
+}
+
+.quick-item > .quick-btn {
+  display: grid;
+  place-items: center;
+  width: 100%;
 }
 
 .quick-btn {
@@ -272,6 +408,96 @@ button:focus-visible {
   transition:
     background-color 0.15s ease,
     transform 0.08s ease;
+}
+
+.quick-btn[data-size="md"] {
+  font-size: clamp(0.95rem, 4.1vw, 1.24rem);
+  letter-spacing: -0.03em;
+}
+
+.quick-btn[data-size="sm"] {
+  font-size: clamp(0.74rem, 3.25vw, 0.98rem);
+  letter-spacing: -0.02em;
+}
+
+.quick-btn[data-size="xs"] {
+  font-size: clamp(0.58rem, 2.55vw, 0.78rem);
+  letter-spacing: -0.02em;
+}
+
+.quick-btn--static {
+  padding: 8px 4px 0;
+  background: #b9e9fd;
+  cursor: default;
+  pointer-events: none;
+}
+
+.quick-remove-btn {
+  position: absolute;
+  top: -15px;
+  right: -7px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  background: #d5483b;
+  color: #ffffff;
+  cursor: pointer;
+  box-shadow: 0 2px 7px rgba(54, 24, 18, 0.22);
+  transition:
+    background-color 0.15s ease,
+    transform 0.08s ease;
+}
+
+.quick-remove-btn svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+
+.quick-remove-btn svg path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+}
+
+.quick-empty {
+  grid-column: 1 / -1;
+  display: grid;
+  place-items: center;
+  min-height: clamp(48px, 8dvh, 64px);
+  margin: 0;
+  padding: 8px 12px;
+  border: 1.5px dashed #cfdcd3;
+  border-radius: var(--radius-quick);
+  color: var(--muted);
+  font-size: clamp(0.8rem, 3.2vw, 0.9rem);
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+}
+
+/* Avec 9 boutons (3 rangées), on resserre les espacements pour rester sans défilement. */
+.app[data-quick-rows="3"] .main {
+  padding-bottom: clamp(4px, 3dvh, 24px);
+  gap: clamp(8px, 1.6dvh, 14px);
+}
+
+.app[data-quick-rows="3"] .ring-wrap {
+  width: clamp(128px, min(56vw, 27dvh), 232px);
+}
+
+.app[data-quick-rows="3"] .total {
+  font-size: clamp(0.6rem, var(--total-size, 16.5cqw), 3.05rem);
+}
+
+.app[data-quick-rows="3"] .record-status {
+  font-size: clamp(0.6rem, var(--status-size, 7.3cqw), 1.32rem);
 }
 
 /* ---------- Ajout libre et annulation ---------- */
@@ -505,6 +731,10 @@ button:focus-visible {
   color: #6f7d75;
 }
 
+.keypad-display.is-invalid {
+  color: #b23b2b;
+}
+
 .keypad-hint {
   min-height: 1.35em;
   margin: clamp(4px, 0.8dvh, 8px) 0 0;
@@ -605,8 +835,21 @@ button:focus-visible {
 /* ---------- États pressés / survol ---------- */
 
 @media (hover: hover) {
-  .quick-btn:hover {
+  .quick-btn:not(.quick-btn--static):hover {
     background: #98defb;
+  }
+
+  .quick-icon-btn:hover,
+  .quick-add-btn:not(:disabled):hover {
+    background: #dff0e1;
+  }
+
+  .quick-done-btn:hover {
+    background: linear-gradient(180deg, #2aa744 0%, #218d39 100%);
+  }
+
+  .quick-remove-btn:hover {
+    background: #c53e32;
   }
 
   .undo-btn:not(:disabled):hover {
@@ -631,9 +874,25 @@ button:focus-visible {
   }
 }
 
-.quick-btn:active {
+.quick-btn:not(.quick-btn--static):active {
   background: var(--blue-press);
   transform: scale(0.97);
+}
+
+.quick-icon-btn:active,
+.quick-remove-btn:active {
+  transform: scale(0.94);
+}
+
+.quick-add-btn:not(:disabled):active {
+  background: #d5ebd8;
+  transform: scale(0.97);
+}
+
+.quick-done-btn:active {
+  background: var(--green-strong);
+  box-shadow: 0 1px 0 #1e8536;
+  transform: translateY(1px);
 }
 
 .undo-btn:not(:disabled):active {
@@ -697,6 +956,7 @@ button:focus-visible {
 
   .main {
     padding-top: 4px;
+    padding-bottom: clamp(8px, 3dvh, 24px);
     gap: 10px;
   }
 
@@ -706,6 +966,14 @@ button:focus-visible {
 
   .quick-btn {
     height: 46px;
+  }
+
+  .app[data-quick-rows="3"] .quick-btn {
+    height: 44px;
+  }
+
+  .app[data-quick-rows="3"] .quick-adds {
+    row-gap: 6px;
   }
 
   .action-btn {
@@ -776,9 +1044,14 @@ button:focus-visible {
     font-size: clamp(0.62rem, var(--status-size, 7.3cqw), 1.32rem);
   }
 
-  .quick-adds {
+  .quick-section {
     grid-column: 2;
     grid-row: 1;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .quick-adds {
     width: 100%;
     gap: 7px 8px;
   }
@@ -787,6 +1060,21 @@ button:focus-visible {
     height: clamp(44px, 12dvh, 46px);
     border-radius: 14px;
     font-size: clamp(1.05rem, 2.4vw, 1.3rem);
+  }
+
+  /* Neuf sommes rapides : on resserre légèrement pour tenir en paysage. */
+  .app[data-quick-rows="3"] .main {
+    padding-top: 2px;
+    padding-bottom: 0;
+    gap: 6px;
+  }
+
+  .app[data-quick-rows="3"] .quick-adds {
+    row-gap: 7px;
+  }
+
+  .app[data-quick-rows="3"] .quick-btn {
+    height: 42px;
   }
 
   .actions {
@@ -811,6 +1099,11 @@ button:focus-visible {
 
   .undo-copy {
     font-size: clamp(0.94rem, 2.1vw, 1.1rem);
+  }
+
+  .quick-icon-btn {
+    width: 40px;
+    height: 40px;
   }
 
   /* Le clavier devient un panneau centré sur deux colonnes. */
