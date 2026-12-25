@@ -237,6 +237,87 @@ button:focus-visible {
   color: #2a9640;
 }
 
+.home-backup-section {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.home-backup {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(7px, 2vw, 10px);
+}
+
+.home-backup-btn {
+  min-width: 0;
+  min-height: clamp(32px, 5.2dvh, 38px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1.5px solid #d9e9dc;
+  border-radius: 999px;
+  background: #f5faf5;
+  color: #2c4635;
+  font-size: clamp(0.72rem, 3vw, 0.84rem);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    transform 0.08s ease;
+}
+
+.home-backup-btn svg {
+  flex: none;
+  width: clamp(15px, 4.4vw, 18px);
+  height: auto;
+}
+
+.home-backup-btn svg path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.backup-message {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+  z-index: 120;
+  width: max-content;
+  max-width: min(calc(100vw - 28px), 420px);
+  margin: 0;
+  padding: 8px 14px;
+  border: 1.5px solid #c5e3c9;
+  border-radius: 18px;
+  background: #f0faf0;
+  box-shadow: 0 6px 18px rgba(18, 52, 31, 0.18);
+  color: #1f7433;
+  font-size: clamp(0.72rem, 3vw, 0.82rem);
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+  overflow-wrap: anywhere;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.backup-message[data-type="error"] {
+  border-color: #efc4bc;
+  background: #fdf1ee;
+  color: #a93121;
+}
+
 .start-day-btn {
   flex: none;
   width: 100%;
@@ -1290,6 +1371,31 @@ button:focus-visible {
   line-height: 1.4;
 }
 
+.restore-icon svg {
+  width: 58%;
+}
+
+.restore-file-name {
+  max-width: 100%;
+  margin: clamp(5px, 1.6cqw, 9px) 0 0;
+  color: #0b100d;
+  font-size: clamp(0.82rem, 3.5cqw, 0.96rem);
+  font-weight: 800;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.restore-summary {
+  margin: clamp(7px, 2cqw, 11px) 0 0;
+  padding: clamp(7px, 2cqw, 10px) clamp(8px, 2.4cqw, 12px);
+  border-radius: 12px;
+  background: #edf6ee;
+  color: #2b4032;
+  font-size: clamp(0.74rem, 3.1cqw, 0.86rem);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
 .confirm-actions {
   display: grid;
   grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
@@ -1580,6 +1686,10 @@ button:focus-visible {
     background: #e0f1e1;
   }
 
+  .home-backup-btn:hover {
+    background: #e9f4e9;
+  }
+
   .summary-close-btn:hover {
     background: #dceddd;
   }
@@ -1657,6 +1767,11 @@ button:focus-visible {
   transform: scale(0.97);
 }
 
+.home-backup-btn:active {
+  background: #dbeedb;
+  transform: translateY(1px);
+}
+
 .summary-close-btn:active {
   background: #d5ead7;
   box-shadow: 0 1px 0 #cfe5d1;
@@ -1726,6 +1841,24 @@ button:focus-visible {
   }
 }
 
+/* ---------- Hauteurs intermédiaires ---------- */
+
+@media (max-height: 700px) and (min-height: 601px) {
+  .home-main {
+    gap: clamp(16px, 3dvh, 24px);
+  }
+
+  .home-actions {
+    gap: clamp(7px, 1.4dvh, 10px);
+  }
+
+  .start-day-btn {
+    min-height: clamp(100px, 16dvh, 128px);
+    padding-top: clamp(8px, 1.6dvh, 14px);
+    padding-bottom: clamp(8px, 1.6dvh, 14px);
+  }
+}
+
 /* ---------- Petits écrans ---------- */
 
 @media (max-height: 600px) {
@@ -1751,6 +1884,11 @@ button:focus-visible {
 
   .home-actions {
     gap: 8px;
+  }
+
+  .home-backup-btn {
+    min-height: 30px;
+    font-size: 0.72rem;
   }
 
   .home-trophy {
@@ -1984,7 +2122,19 @@ button:focus-visible {
   .home-actions {
     flex: 1 1 0;
     max-width: 300px;
-    gap: 8px;
+    gap: 6px;
+  }
+
+  .home-backup-btn {
+    min-height: 28px;
+    padding: 3px 8px;
+    font-size: 0.69rem;
+  }
+
+  .backup-message {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+    padding: 6px 11px;
+    font-size: 0.68rem;
   }
 
   .home-actions .start-day-btn {
@@ -2318,6 +2468,17 @@ button:focus-visible {
   .confirm-message {
     margin-top: 3px;
     font-size: 0.76rem;
+  }
+
+  .restore-file-name {
+    margin-top: 3px;
+    font-size: 0.78rem;
+  }
+
+  .restore-summary {
+    margin-top: 5px;
+    padding: 5px 8px;
+    font-size: 0.72rem;
   }
 
   .confirm-actions {

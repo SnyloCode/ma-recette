@@ -76,6 +76,25 @@
             </svg>
             <span>Mes statistiques</span>
           </button>
+
+          <div class="home-backup-section">
+            <div class="home-backup" role="group" aria-label="Sauvegarde des données">
+              <button class="home-backup-btn" id="backupBtn" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M12 4v10M8 10l4 4 4-4M5 19h14"/>
+                </svg>
+                <span>Sauvegarder</span>
+              </button>
+              <button class="home-backup-btn" id="restoreBtn" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M12 15V5M8 9l4-4 4 4M5 19h14"/>
+                </svg>
+                <span>Restaurer</span>
+              </button>
+            </div>
+            <p class="backup-message" id="backupMessage" role="status" aria-live="polite" hidden></p>
+            <input id="restoreFileInput" type="file" accept=".json,application/json" hidden>
+          </div>
         </div>
       </div>
 
@@ -313,6 +332,27 @@
       <div class="confirm-actions">
         <button class="confirm-cancel-btn" id="finishCancelBtn" type="button">Annuler</button>
         <button class="confirm-submit-btn" id="finishSubmitBtn" type="button">Terminer la journée</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Confirmation de restauration d'une sauvegarde -->
+  <div class="confirm-overlay" id="restoreOverlay" hidden>
+    <section class="confirm-dialog restore-dialog" id="restoreDialog" role="alertdialog" aria-modal="true"
+             aria-labelledby="restoreDialogTitle" aria-describedby="restoreDialogMessage" tabindex="-1">
+      <div class="confirm-icon restore-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" focusable="false">
+          <path d="M12 15V5M8 9l4-4 4 4M5 19h14" fill="none" stroke="currentColor"
+                stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <h2 id="restoreDialogTitle">Restaurer cette sauvegarde ?</h2>
+      <p class="restore-file-name" id="restoreFileName"></p>
+      <p class="confirm-message" id="restoreDialogMessage">Toutes les données actuelles seront remplacées par cette sauvegarde.</p>
+      <p class="restore-summary" id="restoreSummary"></p>
+      <div class="confirm-actions">
+        <button class="confirm-cancel-btn" id="restoreCancelBtn" type="button">Annuler</button>
+        <button class="confirm-submit-btn" id="restoreSubmitBtn" type="button">Restaurer</button>
       </div>
     </section>
   </div>

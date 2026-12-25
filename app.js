@@ -8,6 +8,9 @@
   const DEFAULT_QUICK_AMOUNTS = Object.freeze([100, 200, 500]);
   const STORAGE_KEY = 'ma-recette-state-v1';
   const STATE_VERSION = 2;
+  const BACKUP_FORMAT = 'ma-recette-sauvegarde';
+  const BACKUP_VERSION = 1;
+  const MAX_BACKUP_FILE_BYTES = 5 * 1024 * 1024;
 
   const numberFormatter = new Intl.NumberFormat('fr-FR');
 
@@ -324,6 +327,64 @@
     return parseLegacyState(data);
   }
 
+  /** Crée le contenu JSON d'une sauvegarde complète (données et réglages). */
+  function createBackupJson() {
+    return JSON.stringify(
+      {
+        format: BACKUP_FORMAT,
+        version: BACKUP_VERSION,
+        exportedAt: new Date().toISOString(),
+        data: state,
+      },
+      null,
+      2
+    );
+  }
+
+  /**
+   * Valide un fichier de sauvegarde et renvoie l'état normalisé à restaurer.
+   * Accepte le format exporté par l'application ainsi qu'un état Ma Recette seul.
+   */
+  function parseBackupState(raw) {
+    if (typeof raw !== 'string' || raw.trim() === '') {
+      return null;
+    }
+
+    let payload;
+
+    try {
+      payload = JSON.parse(raw);
+    } catch {
+      return null;
+    }
+
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      return null;
+    }
+
+    let data = payload;
+
+    if ('format' in payload) {
+      if (
+        payload.format !== BACKUP_FORMAT ||
+        payload.version !== BACKUP_VERSION ||
+        !payload.data ||
+        typeof payload.data !== 'object' ||
+        Array.isArray(payload.data)
+      ) {
+        return null;
+      }
+
+      data = payload.data;
+    }
+
+    if (data.version === STATE_VERSION) {
+      return parseNewState(data);
+    }
+
+    return parseLegacyState(data);
+  }
+
   function loadState() {
     let raw = null;
 
@@ -359,6 +420,10 @@
   const homeRecordHint = document.getElementById('homeRecordHint');
   const startDayBtn = document.getElementById('startDayBtn');
   const openStatsBtn = document.getElementById('openStatsBtn');
+  const backupBtn = document.getElementById('backupBtn');
+  const restoreBtn = document.getElementById('restoreBtn');
+  const restoreFileInput = document.getElementById('restoreFileInput');
+  const backupMessage = document.getElementById('backupMessage');
 
   // Écran Mes statistiques
   const statsScreen = document.getElementById('statsScreen');
@@ -408,6 +473,14 @@
   const finishCancelBtn = document.getElementById('finishCancelBtn');
   const finishSubmitBtn = document.getElementById('finishSubmitBtn');
 
+  // Confirmation de restauration
+  const restoreOverlay = document.getElementById('restoreOverlay');
+  const restoreDialog = document.getElementById('restoreDialog');
+  const restoreFileName = document.getElementById('restoreFileName');
+  const restoreSummary = document.getElementById('restoreSummary');
+  const restoreCancelBtn = document.getElementById('restoreCancelBtn');
+  const restoreSubmitBtn = document.getElementById('restoreSubmitBtn');
+
   // Clavier numérique
   const overlay = document.getElementById('keypadOverlay');
   const sheet = document.getElementById('keypadSheet');
@@ -420,7 +493,7 @@
 
   /* ---------- État de l'interface ---------- */
 
-  const state = loadState();
+  let state = loadState();
 
   let editMode = false;
   let keypadEntry = '';
@@ -429,6 +502,9 @@
   let lastFocusedBeforeKeypad = null;
   let finishConfirmOpen = false;
   let lastFocusedBeforeFinish = null;
+  let restoreConfirmOpen = false;
+  let lastFocusedBeforeRestore = null;
+  let pendingRestoreState = null;
   let statsOpen = false;
   let liveMessageTimer = null;
 
@@ -473,6 +549,196 @@
     dayScreen.hidden = screen !== 'main';
     summaryScreen.hidden = screen !== 'summary';
     app.dataset.screen = screen;
+  }
+
+  /* ---------- Sauvegarde et restauration ---------- */
+
+  function showBackupMessage(message, type = 'success') {
+    backupMessage.textContent = message;
+    backupMessage.dataset.type = type;
+    backupMessage.hidden = false;
+  }
+
+  function clearBackupMessage() {
+    backupMessage.textContent = '';
+    backupMessage.hidden = true;
+    delete backupMessage.dataset.type;
+  }
+
+  function describeRestoreSummary(restored) {
+    const dayCount = restored.days.length;
+    const quickCount = restored.quickAmounts.length;
+    const parts = [
+      dayCount === 0
+        ? 'Aucune journée enregistrée'
+        : `${formatNumber(dayCount)} journée${dayCount > 1 ? 's' : ''} enregistrée${
+            dayCount > 1 ? 's' : ''
+          }`,
+      `${formatNumber(quickCount)} somme${quickCount > 1 ? 's' : ''} rapide${
+        quickCount > 1 ? 's' : ''
+      }`,
+    ];
+
+    if (restored.currentDay) {
+      parts.push(
+        restored.currentDay.status === 'active'
+          ? 'journée en cours incluse'
+          : 'journée terminée non fermée incluse'
+      );
+    }
+
+    return parts.join(' · ');
+  }
+
+  function downloadBackup() {
+    let url = null;
+
+    try {
+      const filename = `ma-recette-${getTodayString()}.json`;
+      const blob = new Blob([createBackupJson()], {
+        type: 'application/json',
+      });
+      url = URL.createObjectURL(blob);
+
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      link.style.display = 'none';
+      document.body.append(link);
+      link.click();
+      link.remove();
+
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showBackupMessage(`Sauvegarde téléchargée : ${filename}`, 'success');
+    } catch {
+      if (url) {
+        URL.revokeObjectURL(url);
+      }
+
+      showBackupMessage('Impossible de créer la sauvegarde.', 'error');
+    }
+  }
+
+  function openRestoreConfirm(restored, fileName) {
+    if (keypadOpen || finishConfirmOpen || restoreConfirmOpen) {
+      return;
+    }
+
+    pendingRestoreState = restored;
+    restoreFileName.textContent = fileName;
+    restoreSummary.textContent = describeRestoreSummary(restored);
+    restoreConfirmOpen = true;
+    lastFocusedBeforeRestore =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : restoreBtn;
+
+    restoreOverlay.hidden = false;
+    document.body.classList.add('is-modal-open');
+    app.setAttribute('inert', '');
+
+    window.requestAnimationFrame(() => {
+      restoreCancelBtn.focus({ preventScroll: true });
+    });
+  }
+
+  function closeRestoreConfirm({ restoreFocus = true } = {}) {
+    if (!restoreConfirmOpen) {
+      return;
+    }
+
+    restoreConfirmOpen = false;
+    restoreOverlay.hidden = true;
+    document.body.classList.remove('is-modal-open');
+    app.removeAttribute('inert');
+
+    let focusTarget = lastFocusedBeforeRestore;
+    lastFocusedBeforeRestore = null;
+
+    if (!restoreFocus) {
+      return;
+    }
+
+    if (!canReceiveFocus(focusTarget)) {
+      focusTarget = restoreBtn;
+    }
+
+    if (canReceiveFocus(focusTarget)) {
+      focusTarget.focus({ preventScroll: true });
+    }
+  }
+
+  async function handleRestoreFileChange() {
+    const file = restoreFileInput.files && restoreFileInput.files[0];
+    restoreFileInput.value = '';
+
+    if (!file || restoreConfirmOpen) {
+      return;
+    }
+
+    if (file.size > MAX_BACKUP_FILE_BYTES) {
+      showBackupMessage(
+        'Fichier trop volumineux : ce n’est pas une sauvegarde Ma Recette valide.',
+        'error'
+      );
+      return;
+    }
+
+    let raw;
+
+    try {
+      raw = await file.text();
+    } catch {
+      showBackupMessage('Impossible de lire ce fichier.', 'error');
+      return;
+    }
+
+    const restored = parseBackupState(raw);
+
+    if (!restored) {
+      showBackupMessage(
+        'Ce fichier n’est pas une sauvegarde Ma Recette valide.',
+        'error'
+      );
+      announce('Fichier de sauvegarde invalide.');
+      return;
+    }
+
+    clearBackupMessage();
+    openRestoreConfirm(restored, file.name);
+  }
+
+  function confirmRestore() {
+    if (!restoreConfirmOpen || !pendingRestoreState) {
+      return;
+    }
+
+    const restored = pendingRestoreState;
+    pendingRestoreState = null;
+
+    closeRestoreConfirm({ restoreFocus: false });
+
+    state = restored;
+    statsOpen = false;
+    editMode = false;
+    persistState();
+    renderQuickMode();
+    renderAll();
+
+    const screen = currentScreenName();
+
+    if (screen === 'main') {
+      clearBackupMessage();
+      dayScreen.focus({ preventScroll: true });
+    } else if (screen === 'summary') {
+      clearBackupMessage();
+      summaryScreen.focus({ preventScroll: true });
+    } else {
+      showBackupMessage('Sauvegarde restaurée.', 'success');
+      homeScreen.focus({ preventScroll: true });
+    }
+
+    announce('Sauvegarde restaurée.');
   }
 
   /* ---------- Affichage de l'accueil ---------- */
@@ -871,6 +1137,7 @@
 
     statsOpen = false;
     editMode = false;
+    clearBackupMessage();
     renderQuickMode();
     persistState();
     renderAll();
@@ -994,6 +1261,7 @@
     }
 
     statsOpen = true;
+    clearBackupMessage();
     renderAll();
     statsScreen.focus({ preventScroll: true });
     announce('Statistiques des 7 derniers jours.');
@@ -1473,11 +1741,29 @@
   startDayBtn.addEventListener('click', startNewDay);
   openStatsBtn.addEventListener('click', openStats);
   closeStatsBtn.addEventListener('click', closeStats);
+  backupBtn.addEventListener('click', downloadBackup);
+  restoreBtn.addEventListener('click', () => {
+    if (keypadOpen || finishConfirmOpen || restoreConfirmOpen) {
+      return;
+    }
+
+    clearBackupMessage();
+    restoreFileInput.click();
+  });
+  restoreFileInput.addEventListener('change', handleRestoreFileChange);
+  restoreCancelBtn.addEventListener('click', () => closeRestoreConfirm());
+  restoreSubmitBtn.addEventListener('click', confirmRestore);
   finishDayBtn.addEventListener('click', openFinishConfirm);
   finishCancelBtn.addEventListener('click', () => closeFinishConfirm());
   finishSubmitBtn.addEventListener('click', confirmFinishDay);
   closeSummaryBtn.addEventListener('click', closeSummary);
   resumeDayBtn.addEventListener('click', resumeCurrentDay);
+
+  restoreOverlay.addEventListener('click', (event) => {
+    if (event.target === restoreOverlay) {
+      closeRestoreConfirm();
+    }
+  });
 
   finishOverlay.addEventListener('click', (event) => {
     if (event.target === finishOverlay) {
@@ -1534,6 +1820,19 @@
   });
 
   document.addEventListener('keydown', (event) => {
+    if (restoreConfirmOpen) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeRestoreConfirm();
+        return;
+      }
+
+      if (event.key === 'Tab') {
+        trapFocusWithin(restoreDialog, event);
+      }
+      return;
+    }
+
     if (finishConfirmOpen) {
       if (event.key === 'Escape') {
         event.preventDefault();
