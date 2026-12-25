@@ -3,7 +3,7 @@
    les anciens caches seront supprimés à l'activation du nouveau service worker.
    Les données de l'utilisateur restent dans localStorage et ne sont jamais touchées ici. */
 
-const CACHE_VERSION = 'v5';
+const CACHE_VERSION = 'v6';
 const CACHE_PREFIX = 'ma-recette-';
 const CACHE_NAME = `${CACHE_PREFIX}static-${CACHE_VERSION}`;
 

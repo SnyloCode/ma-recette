@@ -7,11 +7,26 @@
   const MAX_QUICK_AMOUNTS = 9;
   const DEFAULT_QUICK_AMOUNTS = Object.freeze([100, 200, 500]);
   const STORAGE_KEY = 'ma-recette-state-v1';
+  const SETTINGS_KEY = 'ma-recette-settings-v1';
   const STATE_VERSION = 2;
+  const SETTINGS_VERSION = 1;
   const BACKUP_FORMAT = 'ma-recette-sauvegarde';
   const BACKUP_VERSION = 1;
   const MAX_BACKUP_FILE_BYTES = 5 * 1024 * 1024;
   const MAX_TIMESTAMP = 8640000000000000;
+  const MAX_SHOP_NAME_LENGTH = 60;
+  const MASKED_TOTAL = '••••••';
+  const VALID_THEMES = Object.freeze(['green', 'dark', 'blue']);
+  const THEME_LABELS = Object.freeze({
+    green: 'Clair vert',
+    dark: 'Sombre',
+    blue: 'Bleu et blanc',
+  });
+  const THEME_META_COLORS = Object.freeze({
+    green: '#ffffff',
+    dark: '#101712',
+    blue: '#ffffff',
+  });
 
   const numberFormatter = new Intl.NumberFormat('fr-FR');
   const shareDateFormatter = new Intl.DateTimeFormat('fr-FR', {
@@ -365,6 +380,139 @@
     };
   }
 
+  /* ---------- Paramètres locaux ---------- */
+
+  function createDefaultSettings() {
+    return {
+      version: SETTINGS_VERSION,
+      theme: 'green',
+      showRecord: true,
+      hideTotal: false,
+      vibration: false,
+      shopName: '',
+    };
+  }
+
+  /** Valide des paramètres complets ; renvoie null si un champ est invalide. */
+  function parseSettings(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return null;
+    }
+
+    if (raw.version !== SETTINGS_VERSION) {
+      return null;
+    }
+
+    const { theme, showRecord, hideTotal, vibration, shopName } = raw;
+
+    if (
+      !VALID_THEMES.includes(theme) ||
+      typeof showRecord !== 'boolean' ||
+      typeof hideTotal !== 'boolean' ||
+      typeof vibration !== 'boolean' ||
+      typeof shopName !== 'string' ||
+      shopName.length > MAX_SHOP_NAME_LENGTH
+    ) {
+      return null;
+    }
+
+    return {
+      version: SETTINGS_VERSION,
+      theme,
+      showRecord,
+      hideTotal,
+      vibration,
+      shopName,
+    };
+  }
+
+  function loadSettings() {
+    let raw = null;
+
+    try {
+      raw = window.localStorage.getItem(SETTINGS_KEY);
+    } catch {
+      return createDefaultSettings();
+    }
+
+    if (raw === null) {
+      return createDefaultSettings();
+    }
+
+    try {
+      return parseSettings(JSON.parse(raw)) || createDefaultSettings();
+    } catch {
+      return createDefaultSettings();
+    }
+  }
+
+  function persistSettings() {
+    try {
+      window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    } catch {
+      // Stockage indisponible ou plein : les réglages restent en mémoire.
+    }
+  }
+
+  function normalizeShopName(value) {
+    return String(value).replace(/\s+/g, ' ').trim();
+  }
+
+  function applyTheme() {
+    const theme = settings.theme;
+    const root = document.documentElement;
+
+    if (theme === 'dark' || theme === 'blue') {
+      root.dataset.theme = theme;
+    } else {
+      delete root.dataset.theme;
+    }
+
+    const meta = document.querySelector('meta[name="theme-color"]');
+
+    if (meta) {
+      meta.setAttribute('content', THEME_META_COLORS[theme] || '#ffffff');
+    }
+  }
+
+  function updateTotalToggleUi() {
+    const hidden = settings.hideTotal;
+    const label = hidden ? 'Afficher le total' : 'Masquer le total';
+
+    toggleTotalBtn.setAttribute('aria-pressed', String(hidden));
+    toggleTotalBtn.setAttribute('aria-label', label);
+    toggleTotalBtn.title = label;
+    toggleTotalBtn.classList.toggle('is-masked', hidden);
+  }
+
+  function syncSettingsUi() {
+    for (const radio of themeRadios) {
+      radio.checked = radio.value === settings.theme;
+    }
+
+    showRecordToggle.checked = settings.showRecord;
+    hideTotalToggle.checked = settings.hideTotal;
+
+    const vibrationSupported = typeof navigator.vibrate === 'function';
+    vibrationToggle.disabled = !vibrationSupported;
+    vibrationToggle.checked = vibrationSupported && settings.vibration;
+    vibrationRow.classList.toggle('is-disabled', !vibrationSupported);
+    vibrationHint.textContent = vibrationSupported
+      ? 'Active une courte vibration à chaque montant ajouté.'
+      : 'Non pris en charge sur cet appareil.';
+
+    if (document.activeElement !== shopNameInput) {
+      shopNameInput.value = settings.shopName;
+    }
+
+    updateTotalToggleUi();
+  }
+
+  function applySettings() {
+    applyTheme();
+    syncSettingsUi();
+  }
+
   function parseStoredState(raw) {
     if (typeof raw !== 'string') {
       return null;
@@ -397,6 +545,7 @@
         version: BACKUP_VERSION,
         exportedAt: new Date().toISOString(),
         data: state,
+        settings: { ...settings },
       },
       null,
       2
@@ -404,10 +553,11 @@
   }
 
   /**
-   * Valide un fichier de sauvegarde et renvoie l'état normalisé à restaurer.
+   * Valide un fichier de sauvegarde et renvoie l'état normalisé à restaurer,
+   * accompagné des réglages s'ils sont présents dans le fichier.
    * Accepte le format exporté par l'application ainsi qu'un état Ma Recette seul.
    */
-  function parseBackupState(raw) {
+  function parseBackupPayload(raw) {
     if (typeof raw !== 'string' || raw.trim() === '') {
       return null;
     }
@@ -425,6 +575,7 @@
     }
 
     let data = payload;
+    let restoredSettings = null;
 
     if ('format' in payload) {
       if (
@@ -437,14 +588,27 @@
         return null;
       }
 
+      if ('settings' in payload) {
+        restoredSettings = parseSettings(payload.settings);
+
+        if (!restoredSettings) {
+          return null;
+        }
+      }
+
       data = payload.data;
     }
 
-    if (data.version === STATE_VERSION) {
-      return parseNewState(data);
+    const restoredState =
+      data.version === STATE_VERSION
+        ? parseNewState(data)
+        : parseLegacyState(data);
+
+    if (!restoredState) {
+      return null;
     }
 
-    return parseLegacyState(data);
+    return { state: restoredState, settings: restoredSettings };
   }
 
   function loadState() {
@@ -478,12 +642,12 @@
 
   // Accueil
   const homeScreen = document.getElementById('homeScreen');
+  const homeRecordCard = document.getElementById('homeRecordCard');
   const homeRecordValue = document.getElementById('homeRecordValue');
   const homeRecordHint = document.getElementById('homeRecordHint');
   const startDayBtn = document.getElementById('startDayBtn');
   const openStatsBtn = document.getElementById('openStatsBtn');
-  const backupBtn = document.getElementById('backupBtn');
-  const restoreBtn = document.getElementById('restoreBtn');
+  const openSettingsBtn = document.getElementById('openSettingsBtn');
   const restoreFileInput = document.getElementById('restoreFileInput');
   const backupMessage = document.getElementById('backupMessage');
 
@@ -500,6 +664,7 @@
   const ringProgress = document.getElementById('ringProgress');
   const ringDivider = document.getElementById('ringDivider');
   const totalDisplay = document.getElementById('totalDisplay');
+  const toggleTotalBtn = document.getElementById('toggleTotalBtn');
   const recordStatus = document.getElementById('recordStatus');
   const undoBtn = document.getElementById('undoBtn');
   const undoAmount = document.getElementById('undoAmount');
@@ -525,6 +690,10 @@
   const summaryDiffArrow = document.getElementById('summaryDiffArrow');
   const summaryDiffText = document.getElementById('summaryDiffText');
   const summaryOldRecord = document.getElementById('summaryOldRecord');
+  const summaryComparisonDivider = document.getElementById(
+    'summaryComparisonDivider'
+  );
+  const summaryComparison = document.getElementById('summaryComparison');
   const shareDayBtn = document.getElementById('shareDayBtn');
   const shareMessage = document.getElementById('shareMessage');
   const closeSummaryBtn = document.getElementById('closeSummaryBtn');
@@ -572,6 +741,35 @@
   const restoreCancelBtn = document.getElementById('restoreCancelBtn');
   const restoreSubmitBtn = document.getElementById('restoreSubmitBtn');
 
+  // Paramètres
+  const settingsOverlay = document.getElementById('settingsOverlay');
+  const settingsDialog = document.getElementById('settingsDialog');
+  const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+  const themeRadios = Array.from(
+    document.querySelectorAll('input[name="theme"]')
+  );
+  const showRecordToggle = document.getElementById('showRecordToggle');
+  const hideTotalToggle = document.getElementById('hideTotalToggle');
+  const vibrationRow = document.getElementById('vibrationRow');
+  const vibrationToggle = document.getElementById('vibrationToggle');
+  const vibrationHint = document.getElementById('vibrationHint');
+  const shopNameInput = document.getElementById('shopNameInput');
+  const backupBtn = document.getElementById('backupBtn');
+  const restoreBtn = document.getElementById('restoreBtn');
+  const eraseDataBtn = document.getElementById('eraseDataBtn');
+
+  // Double confirmation d'effacement des données
+  const eraseOverlay = document.getElementById('eraseOverlay');
+  const eraseDialog = document.getElementById('eraseDialog');
+  const eraseCancelBtn = document.getElementById('eraseCancelBtn');
+  const eraseContinueBtn = document.getElementById('eraseContinueBtn');
+  const eraseConfirmOverlay = document.getElementById('eraseConfirmOverlay');
+  const eraseConfirmDialog = document.getElementById('eraseConfirmDialog');
+  const eraseConfirmCancelBtn = document.getElementById('eraseConfirmCancelBtn');
+  const eraseConfirmSubmitBtn = document.getElementById(
+    'eraseConfirmSubmitBtn'
+  );
+
   // Clavier numérique
   const overlay = document.getElementById('keypadOverlay');
   const sheet = document.getElementById('keypadSheet');
@@ -585,6 +783,7 @@
   /* ---------- État de l'interface ---------- */
 
   let state = loadState();
+  let settings = loadSettings();
 
   let editMode = false;
   let keypadEntry = '';
@@ -602,6 +801,12 @@
   let restoreConfirmOpen = false;
   let lastFocusedBeforeRestore = null;
   let pendingRestoreState = null;
+  let settingsOpen = false;
+  let lastFocusedBeforeSettings = null;
+  let eraseOpen = false;
+  let eraseConfirmOpen = false;
+  let lastFocusedBeforeErase = null;
+  let lastFocusedBeforeEraseConfirm = null;
   let shareInProgress = false;
   let statsOpen = false;
   let liveMessageTimer = null;
@@ -723,19 +928,25 @@
       finishConfirmOpen ||
       historyOpen ||
       historyConfirmOpen ||
-      restoreConfirmOpen
+      restoreConfirmOpen ||
+      eraseOpen ||
+      eraseConfirmOpen
     ) {
       return;
     }
 
     pendingRestoreState = restored;
     restoreFileName.textContent = fileName;
-    restoreSummary.textContent = describeRestoreSummary(restored);
+    restoreSummary.textContent = describeRestoreSummary(restored.state);
     restoreConfirmOpen = true;
     lastFocusedBeforeRestore =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : restoreBtn;
+
+    if (settingsOpen) {
+      settingsDialog.setAttribute('inert', '');
+    }
 
     restoreOverlay.hidden = false;
     document.body.classList.add('is-modal-open');
@@ -753,8 +964,13 @@
 
     restoreConfirmOpen = false;
     restoreOverlay.hidden = true;
-    document.body.classList.remove('is-modal-open');
-    app.removeAttribute('inert');
+
+    if (settingsOpen) {
+      settingsDialog.removeAttribute('inert');
+    } else {
+      document.body.classList.remove('is-modal-open');
+      app.removeAttribute('inert');
+    }
 
     let focusTarget = lastFocusedBeforeRestore;
     lastFocusedBeforeRestore = null;
@@ -797,7 +1013,7 @@
       return;
     }
 
-    const restored = parseBackupState(raw);
+    const restored = parseBackupPayload(raw);
 
     if (!restored) {
       showBackupMessage(
@@ -822,13 +1038,31 @@
 
     closeRestoreConfirm({ restoreFocus: false });
 
-    state = restored;
+    state = restored.state;
+
+    if (restored.settings) {
+      settings = { ...restored.settings };
+      persistSettings();
+      applySettings();
+    }
+
     statsOpen = false;
     editMode = false;
     clearShareMessage();
     persistState();
     renderQuickMode();
     renderAll();
+
+    if (settingsOpen) {
+      showBackupMessage('Sauvegarde restaurée.', 'success');
+
+      if (canReceiveFocus(restoreBtn)) {
+        restoreBtn.focus({ preventScroll: true });
+      }
+
+      announce('Sauvegarde restaurée.');
+      return;
+    }
 
     const screen = currentScreenName();
 
@@ -851,6 +1085,8 @@
   function renderHome() {
     const record = getRecord();
 
+    homeRecordCard.hidden = !settings.showRecord;
+
     if (record === null) {
       homeRecordValue.textContent = 'Aucun record';
       homeRecordValue.classList.add('is-empty');
@@ -872,13 +1108,15 @@
     const day = state.currentDay;
     const total = day ? day.total : 0;
     const history = day ? day.history : [];
-    const totalText = formatFCFA(total);
+    const totalText = settings.hideTotal ? MASKED_TOTAL : formatFCFA(total);
 
     totalDisplay.textContent = totalText;
 
-    const record = getRecord(
-      day && day.status === 'finished' ? day.id : null
-    );
+    // Record masqué ou total caché : anneau neutre, rien ne révèle le montant.
+    const record =
+      settings.showRecord && !settings.hideTotal
+        ? getRecord(day && day.status === 'finished' ? day.id : null)
+        : null;
     const hasRecord = record !== null;
     const isNewRecord = hasRecord && total > record;
 
@@ -1329,6 +1567,7 @@
 
     return [
       `Ma Recette — ${dateText}`,
+      ...(settings.shopName ? [settings.shopName] : []),
       `Total : ${formatFCFA(day.total)}`,
       `Nombre d'encaissements : ${formatNumber(day.history.length)}`,
       `Montant moyen : ${formatFCFA(getDayAverage(day))}`,
@@ -1468,6 +1707,9 @@
       9.2,
       42
     );
+
+    summaryComparison.hidden = !settings.showRecord;
+    summaryComparisonDivider.hidden = !settings.showRecord;
 
     const oldRecord = getRecord(day.id);
     let trend = 'none';
@@ -1668,7 +1910,7 @@
   function describeRecordState() {
     const record = getRecord();
 
-    if (record === null) {
+    if (record === null || !settings.showRecord) {
       return '';
     }
 
@@ -1682,6 +1924,10 @@
   }
 
   function describeTotal(total) {
+    if (settings.hideTotal) {
+      return '';
+    }
+
     const recordState = describeRecordState();
     return `Total : ${formatFCFA(total)}.${recordState ? ` ${recordState}` : ''}`;
   }
@@ -1718,6 +1964,11 @@
     day.total += amount;
     appendHistoryEntry(day, amount);
     persistState();
+
+    if (settings.vibration && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(40);
+    }
+
     renderMain();
     announce(`${formatFCFA(amount)} ajoutés. ${describeTotal(day.total)}`);
   }
@@ -2517,6 +2768,16 @@
   });
 
   document.addEventListener('keydown', (event) => {
+    if (eraseOpen || eraseConfirmOpen) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeErase();
+      } else if (event.key === 'Tab') {
+        trapFocusWithin(eraseConfirmOpen ? eraseConfirmDialog : eraseDialog, event);
+      }
+      return;
+    }
+
     if (historyConfirmOpen) {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -2552,6 +2813,16 @@
 
       if (event.key === 'Tab') {
         trapFocusWithin(restoreDialog, event);
+      }
+      return;
+    }
+
+    if (settingsOpen) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeSettings();
+      } else if (event.key === 'Tab') {
+        trapFocusWithin(settingsDialog, event);
       }
       return;
     }
@@ -2622,7 +2893,108 @@
     }
   });
 
+  /* ---------- Paramètres ---------- */
+
+  function openSettings() {
+    settingsOpen = true;
+    clearBackupMessage();
+    syncSettingsUi();
+    settingsOverlay.hidden = false;
+    document.body.classList.add('is-modal-open');
+    app.setAttribute('inert', '');
+    closeSettingsBtn.focus({ preventScroll: true });
+  }
+
+  function closeSettings() {
+    settingsOpen = false;
+    settingsOverlay.hidden = true;
+    clearBackupMessage();
+    document.body.classList.remove('is-modal-open');
+    app.removeAttribute('inert');
+    openSettingsBtn.focus({ preventScroll: true });
+  }
+
+  function updateSetting(name, value) {
+    settings[name] = value;
+    persistSettings();
+    applySettings();
+    renderAll();
+  }
+
+  function closeErase() {
+    eraseOpen = false;
+    eraseConfirmOpen = false;
+    eraseOverlay.hidden = true;
+    eraseConfirmOverlay.hidden = true;
+    settingsDialog.removeAttribute('inert');
+    eraseDataBtn.focus({ preventScroll: true });
+  }
+
+  function eraseAllData() {
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+      window.localStorage.removeItem(SETTINGS_KEY);
+    } catch {
+      // Stockage indisponible : seules les données en mémoire sont effacées.
+    }
+
+    state = createDefaultState();
+    settings = createDefaultSettings();
+    statsOpen = false;
+    editMode = false;
+    shopNameInput.value = '';
+    clearShareMessage();
+    applySettings();
+    renderQuickMode();
+    renderAll();
+    closeErase();
+    showBackupMessage('Toutes les données ont été effacées.');
+  }
+
+  openSettingsBtn.addEventListener('click', openSettings);
+  closeSettingsBtn.addEventListener('click', closeSettings);
+  settingsOverlay.addEventListener('click', (event) => {
+    if (event.target === settingsOverlay) {
+      closeSettings();
+    }
+  });
+  themeRadios.forEach((radio) => {
+    radio.addEventListener('change', () => updateSetting('theme', radio.value));
+  });
+  showRecordToggle.addEventListener('change', () =>
+    updateSetting('showRecord', showRecordToggle.checked)
+  );
+  hideTotalToggle.addEventListener('change', () =>
+    updateSetting('hideTotal', hideTotalToggle.checked)
+  );
+  toggleTotalBtn.addEventListener('click', () =>
+    updateSetting('hideTotal', !settings.hideTotal)
+  );
+  vibrationToggle.addEventListener('change', () =>
+    updateSetting('vibration', vibrationToggle.checked)
+  );
+  shopNameInput.addEventListener('input', () =>
+    updateSetting('shopName', normalizeShopName(shopNameInput.value))
+  );
+  eraseDataBtn.addEventListener('click', () => {
+    eraseOpen = true;
+    settingsDialog.setAttribute('inert', '');
+    eraseOverlay.hidden = false;
+    eraseCancelBtn.focus({ preventScroll: true });
+  });
+  eraseContinueBtn.addEventListener('click', () => {
+    eraseOverlay.hidden = true;
+    eraseOpen = false;
+    eraseConfirmOpen = true;
+    eraseConfirmOverlay.hidden = false;
+    eraseConfirmCancelBtn.focus({ preventScroll: true });
+  });
+  eraseCancelBtn.addEventListener('click', closeErase);
+  eraseConfirmCancelBtn.addEventListener('click', closeErase);
+  eraseConfirmSubmitBtn.addEventListener('click', eraseAllData);
+
   // Premier affichage : accueil, journée en cours ou journée terminée.
+  applySettings();
   renderQuickMode();
   renderAll();
 

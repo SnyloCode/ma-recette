@@ -10,6 +10,22 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Ma Recette">
   <title>Ma Recette</title>
+  <script>
+    // Applique le thème enregistré avant le premier rendu pour éviter tout éclat.
+    try {
+      const savedSettings = JSON.parse(
+        localStorage.getItem('ma-recette-settings-v1') || 'null'
+      );
+      if (
+        savedSettings &&
+        (savedSettings.theme === 'dark' || savedSettings.theme === 'blue')
+      ) {
+        document.documentElement.dataset.theme = savedSettings.theme;
+      }
+    } catch (error) {
+      // Stockage indisponible : le thème par défaut reste utilisé.
+    }
+  </script>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -32,12 +48,30 @@
         </svg>
         <h1>Ma Recette</h1>
       </div>
+
+      <button class="settings-btn" id="openSettingsBtn" type="button"
+              aria-label="Paramètres" title="Paramètres" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <g fill="currentColor">
+            <rect x="10.6" y="1.6" width="2.8" height="5.4" rx="1.4"/>
+            <rect x="10.6" y="1.6" width="2.8" height="5.4" rx="1.4" transform="rotate(45 12 12)"/>
+            <rect x="10.6" y="1.6" width="2.8" height="5.4" rx="1.4" transform="rotate(90 12 12)"/>
+            <rect x="10.6" y="1.6" width="2.8" height="5.4" rx="1.4" transform="rotate(135 12 12)"/>
+            <rect x="10.6" y="1.6" width="2.8" height="5.4" rx="1.4" transform="rotate(180 12 12)"/>
+            <rect x="10.6" y="1.6" width="2.8" height="5.4" rx="1.4" transform="rotate(225 12 12)"/>
+            <rect x="10.6" y="1.6" width="2.8" height="5.4" rx="1.4" transform="rotate(270 12 12)"/>
+            <rect x="10.6" y="1.6" width="2.8" height="5.4" rx="1.4" transform="rotate(315 12 12)"/>
+            <circle cx="12" cy="12" r="6.6"/>
+          </g>
+          <circle cx="12" cy="12" r="2.9" fill="var(--surface)"/>
+        </svg>
+      </button>
     </header>
 
     <!-- Écran d'accueil -->
     <section class="home-screen" id="homeScreen" aria-label="Accueil" tabindex="-1">
       <div class="home-main">
-        <div class="home-record-card">
+        <div class="home-record-card" id="homeRecordCard">
           <svg class="home-trophy" viewBox="0 0 132 112" aria-hidden="true" focusable="false">
             <g fill="none" stroke="#f6c343" stroke-width="4.5" stroke-linecap="round">
               <path d="M17 37 7 29M23 23l-7-9M115 37l10-8M109 23l7-9"/>
@@ -76,25 +110,6 @@
             </svg>
             <span>Mes statistiques</span>
           </button>
-
-          <div class="home-backup-section">
-            <div class="home-backup" role="group" aria-label="Sauvegarde des données">
-              <button class="home-backup-btn" id="backupBtn" type="button">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path d="M12 4v10M8 10l4 4 4-4M5 19h14"/>
-                </svg>
-                <span>Sauvegarder</span>
-              </button>
-              <button class="home-backup-btn" id="restoreBtn" type="button">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path d="M12 15V5M8 9l4-4 4 4M5 19h14"/>
-                </svg>
-                <span>Restaurer</span>
-              </button>
-            </div>
-            <p class="backup-message" id="backupMessage" role="status" aria-live="polite" hidden></p>
-            <input id="restoreFileInput" type="file" accept=".json,application/json" hidden>
-          </div>
         </div>
       </div>
 
@@ -175,6 +190,19 @@
             <span class="ring-divider" id="ringDivider" aria-hidden="true" hidden></span>
             <p class="record-status" id="recordStatus" hidden></p>
           </div>
+          <button class="total-eye-btn" id="toggleTotalBtn" type="button"
+                  aria-label="Masquer le total" title="Masquer le total"
+                  aria-controls="totalDisplay" aria-pressed="false">
+            <svg class="eye-icon eye-icon--open" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12Z"/>
+              <circle cx="12" cy="12" r="3.1"/>
+            </svg>
+            <svg class="eye-icon eye-icon--closed" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12Z"/>
+              <circle cx="12" cy="12" r="3.1"/>
+              <path d="M4 4l16 16"/>
+            </svg>
+          </button>
         </div>
       </section>
 
@@ -272,9 +300,9 @@
           </div>
         </div>
 
-        <div class="summary-divider" aria-hidden="true"></div>
+        <div class="summary-divider" id="summaryComparisonDivider" aria-hidden="true"></div>
 
-        <div class="summary-comparison">
+        <div class="summary-comparison" id="summaryComparison">
           <p class="summary-comparison-label">Par rapport à l'ancien record</p>
           <p class="summary-diff" id="summaryDiff" data-trend="up">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -431,6 +459,170 @@
     </section>
   </div>
 
+  <!-- Paramètres -->
+  <div class="settings-overlay" id="settingsOverlay" hidden>
+    <section class="settings-dialog" id="settingsDialog" role="dialog" aria-modal="true"
+             aria-labelledby="settingsTitle" tabindex="-1">
+      <div class="settings-header">
+        <div class="settings-heading">
+          <h2 id="settingsTitle">Paramètres</h2>
+          <p class="settings-subtitle">Personnalisez votre application</p>
+        </div>
+        <button class="close-btn" id="closeSettingsBtn" type="button" aria-label="Fermer les paramètres">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M6 6l12 12M18 6 6 18"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="settings-body">
+        <section class="settings-section" aria-labelledby="settingsThemeTitle">
+          <h3 id="settingsThemeTitle">Thème</h3>
+          <div class="theme-options" role="radiogroup" aria-labelledby="settingsThemeTitle">
+            <label class="theme-option">
+              <input type="radio" name="theme" value="green" checked>
+              <span class="theme-card">
+                <span class="theme-swatch theme-swatch--green" aria-hidden="true"></span>
+                <span class="theme-name">Clair vert</span>
+              </span>
+            </label>
+            <label class="theme-option">
+              <input type="radio" name="theme" value="dark">
+              <span class="theme-card">
+                <span class="theme-swatch theme-swatch--dark" aria-hidden="true"></span>
+                <span class="theme-name">Sombre</span>
+              </span>
+            </label>
+            <label class="theme-option">
+              <input type="radio" name="theme" value="blue">
+              <span class="theme-card">
+                <span class="theme-swatch theme-swatch--blue" aria-hidden="true"></span>
+                <span class="theme-name">Bleu et blanc</span>
+              </span>
+            </label>
+          </div>
+        </section>
+
+        <section class="settings-section" aria-labelledby="settingsDisplayTitle">
+          <h3 id="settingsDisplayTitle">Affichage</h3>
+          <label class="settings-row" for="showRecordToggle">
+            <span class="settings-row-text">
+              <span class="settings-row-title">Afficher le record</span>
+              <span class="settings-row-hint" id="showRecordHint">Sur l'accueil, l'anneau et la fin de journée.</span>
+            </span>
+            <span class="switch">
+              <input class="switch-input" id="showRecordToggle" type="checkbox"
+                     aria-describedby="showRecordHint">
+              <span class="switch-track" aria-hidden="true"></span>
+            </span>
+          </label>
+          <label class="settings-row" for="hideTotalToggle">
+            <span class="settings-row-text">
+              <span class="settings-row-title">Masquer le total</span>
+              <span class="settings-row-hint" id="hideTotalHint">Icône œil sur l'écran principal.</span>
+            </span>
+            <span class="switch">
+              <input class="switch-input" id="hideTotalToggle" type="checkbox"
+                     aria-describedby="hideTotalHint">
+              <span class="switch-track" aria-hidden="true"></span>
+            </span>
+          </label>
+        </section>
+
+        <section class="settings-section" aria-labelledby="settingsFeedbackTitle">
+          <h3 id="settingsFeedbackTitle">Vibration</h3>
+          <label class="settings-row" id="vibrationRow" for="vibrationToggle">
+            <span class="settings-row-text">
+              <span class="settings-row-title">Vibrer à chaque ajout</span>
+              <span class="settings-row-hint" id="vibrationHint" aria-live="polite">Active une courte vibration à chaque montant ajouté.</span>
+            </span>
+            <span class="switch">
+              <input class="switch-input" id="vibrationToggle" type="checkbox"
+                     aria-describedby="vibrationHint">
+              <span class="switch-track" aria-hidden="true"></span>
+            </span>
+          </label>
+        </section>
+
+        <section class="settings-section" aria-labelledby="settingsShopTitle">
+          <h3 id="settingsShopTitle">Boutique</h3>
+          <label class="settings-field-label" for="shopNameInput">Nom de la boutique</label>
+          <input class="settings-text-input" id="shopNameInput" type="text" maxlength="60"
+                 autocomplete="organization" placeholder="Ex. Boutique Awa"
+                 aria-describedby="shopNameHint">
+          <p class="settings-field-hint" id="shopNameHint">Ajouté au texte partagé de vos journées.</p>
+        </section>
+
+        <section class="settings-section" aria-labelledby="settingsDataTitle">
+          <h3 id="settingsDataTitle">Données</h3>
+          <div class="settings-data-actions">
+            <button class="settings-action-btn" id="backupBtn" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M12 4v10M8 10l4 4 4-4M5 19h14"/>
+              </svg>
+              <span>Sauvegarder</span>
+            </button>
+            <button class="settings-action-btn" id="restoreBtn" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M12 15V5M8 9l4-4 4 4M5 19h14"/>
+              </svg>
+              <span>Restaurer</span>
+            </button>
+            <button class="settings-action-btn settings-danger-btn" id="eraseDataBtn" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/>
+              </svg>
+              <span>Effacer toutes les données</span>
+            </button>
+          </div>
+        </section>
+      </div>
+    </section>
+  </div>
+
+  <!-- Double confirmation d'effacement des données -->
+  <div class="confirm-overlay" id="eraseOverlay" hidden>
+    <section class="confirm-dialog" id="eraseDialog" role="alertdialog" aria-modal="true"
+             aria-labelledby="eraseDialogTitle" aria-describedby="eraseDialogMessage" tabindex="-1">
+      <div class="confirm-icon confirm-icon--danger" aria-hidden="true">
+        <svg viewBox="0 0 24 24" focusable="false">
+          <path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5"
+                fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <h2 id="eraseDialogTitle">Effacer toutes les données ?</h2>
+      <p class="confirm-message" id="eraseDialogMessage">
+        Toutes les journées, la journée en cours, les sommes rapides et les paramètres seront supprimés.
+      </p>
+      <div class="confirm-actions">
+        <button class="confirm-cancel-btn" id="eraseCancelBtn" type="button">Annuler</button>
+        <button class="confirm-submit-btn confirm-submit-btn--danger" id="eraseContinueBtn" type="button">Continuer</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="confirm-overlay confirm-overlay--top" id="eraseConfirmOverlay" hidden>
+    <section class="confirm-dialog" id="eraseConfirmDialog" role="alertdialog" aria-modal="true"
+             aria-labelledby="eraseConfirmTitle" aria-describedby="eraseConfirmMessage" tabindex="-1">
+      <div class="confirm-icon confirm-icon--danger" aria-hidden="true">
+        <svg viewBox="0 0 24 24" focusable="false">
+          <path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5"
+                fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <h2 id="eraseConfirmTitle">Confirmer l'effacement définitif ?</h2>
+      <p class="confirm-message" id="eraseConfirmMessage">
+        Cette action est irréversible : aucune donnée ne pourra être récupérée.
+      </p>
+      <div class="confirm-actions">
+        <button class="confirm-cancel-btn" id="eraseConfirmCancelBtn" type="button">Annuler</button>
+        <button class="confirm-submit-btn confirm-submit-btn--danger" id="eraseConfirmSubmitBtn" type="button">Tout effacer</button>
+      </div>
+    </section>
+  </div>
+
   <div class="keypad-overlay" id="keypadOverlay" hidden>
     <section class="keypad-sheet" id="keypadSheet" role="dialog" aria-modal="true"
              aria-labelledby="keypadTitle" aria-describedby="keypadHint" tabindex="-1">
@@ -474,6 +666,9 @@
       <button class="sheet-confirm" id="keypadConfirm" type="button" disabled>Ajouter</button>
     </section>
   </div>
+
+  <p class="backup-message" id="backupMessage" role="status" aria-live="polite" hidden></p>
+  <input id="restoreFileInput" type="file" accept=".json,application/json" hidden>
 
   <div class="sr-only" id="liveRegion" aria-live="polite" aria-atomic="true"></div>
 </body>
