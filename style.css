@@ -3046,6 +3046,27 @@ body.is-modal-open {
 /* ---------- Paramètres ---------- */
 [hidden]{display:none!important}
 .ring-wrap{position:relative}
+
+/* Bouton Paramètres de l'en-tête : taille explicite pour afficher l'engrenage. */
+.settings-btn {
+  display: grid;
+  flex: 0 0 44px;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: var(--green-tint);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.settings-btn svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
 .total-eye-btn{position:absolute;right:-22px;top:-6px;width:44px;height:44px;border:0;border-radius:14px;background:var(--green-tint);color:var(--ink);display:grid;place-items:center}
 .settings-btn,.total-eye-btn{cursor:pointer}
 .total-eye-btn svg,.settings-action-btn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
