@@ -1761,17 +1761,6 @@
     window.setTimeout(() => URL.revokeObjectURL(url), 1500);
   }
 
-  async function downloadSummaryPng() {
-    const day = state.currentDay;
-    if (!day || day.status !== 'finished') return;
-    try {
-      downloadPngBlob(await createSummaryPngBlob(day), day);
-      showShareMessage('Image PNG enregistrée.', 'success');
-    } catch (error) {
-      showShareMessage(error?.message || "Impossible de créer l'image PNG.", 'error');
-    }
-  }
-
   async function shareSummary() {
     const day = state.currentDay;
     if (!day || day.status !== 'finished' || shareInProgress) return;
@@ -2957,8 +2946,6 @@
     }
   });
   shareDayBtn.addEventListener('click', shareSummary);
-  const downloadPngBtn = document.getElementById('downloadPngBtn');
-  if (downloadPngBtn) downloadPngBtn.addEventListener('click', downloadSummaryPng);
   closeSummaryBtn.addEventListener('click', closeSummary);
   resumeDayBtn.addEventListener('click', resumeCurrentDay);
 

@@ -13,13 +13,13 @@ Fonctionnalités existantes conservées :
 - export de sauvegarde JSON et restauration depuis un fichier
 - statistiques simples et historique
 - correction/suppression des encaissements de la journée en cours
-- partage texte de la journée
+- partage de la journée sous forme d’image PNG (aucun texte copié)
 
 Améliorations incluses dans cette version :
 - heure de début mémorisée au démarrage
 - heure de fin déjà mémorisée et maintenant affichée avec l'heure de début
 - affichage des horaires dans l'historique des journées
-- génération et téléchargement d'une image PNG de récapitulatif
+- bouton unique « Partager » : envoie directement le récapitulatif PNG via le menu de partage lorsque disponible; sinon télécharge le PNG automatiquement
 - le PNG comprend le logo Ma Recette, la recette totale, la date, le nombre d'encaissements, le montant moyen, les horaires et le nom de boutique s'il est renseigné
 - version du cache hors ligne incrémentée
 
