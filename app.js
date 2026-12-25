@@ -13,6 +13,12 @@
   const MAX_BACKUP_FILE_BYTES = 5 * 1024 * 1024;
 
   const numberFormatter = new Intl.NumberFormat('fr-FR');
+  const shareDateFormatter = new Intl.DateTimeFormat('fr-FR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
 
   const formatNumber = (value) => numberFormatter.format(value);
   const formatFCFA = (value) => `${formatNumber(value)} F`;
@@ -462,6 +468,8 @@
   const summaryDiffArrow = document.getElementById('summaryDiffArrow');
   const summaryDiffText = document.getElementById('summaryDiffText');
   const summaryOldRecord = document.getElementById('summaryOldRecord');
+  const shareDayBtn = document.getElementById('shareDayBtn');
+  const shareMessage = document.getElementById('shareMessage');
   const closeSummaryBtn = document.getElementById('closeSummaryBtn');
   const resumeDayBtn = document.getElementById('resumeDayBtn');
 
@@ -505,6 +513,7 @@
   let restoreConfirmOpen = false;
   let lastFocusedBeforeRestore = null;
   let pendingRestoreState = null;
+  let shareInProgress = false;
   let statsOpen = false;
   let liveMessageTimer = null;
 
@@ -721,6 +730,7 @@
     state = restored;
     statsOpen = false;
     editMode = false;
+    clearShareMessage();
     persistState();
     renderQuickMode();
     renderAll();
@@ -842,6 +852,144 @@
     }
   }
 
+  /* ---------- Partage de la journée terminée ---------- */
+
+  function getDayAverage(day) {
+    const count = day.history.length;
+    return count === 0 ? 0 : Math.round(day.total / count);
+  }
+
+  /** Date locale de la journée terminée (celle de l'historique si elle y figure). */
+  function getFinishedDayDateString(day) {
+    const entry = state.days.find((candidate) => candidate.id === day.id);
+    return entry ? entry.date : getTodayString();
+  }
+
+  function formatShareDate(dateString) {
+    const [year, month, day] = dateString.split('-').map(Number);
+    const formatted = shareDateFormatter.format(
+      new Date(year, month - 1, day, 12)
+    );
+
+    return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+  }
+
+  function buildShareText(day) {
+    const dateText = formatShareDate(getFinishedDayDateString(day));
+
+    return [
+      `Ma Recette — ${dateText}`,
+      `Total : ${formatFCFA(day.total)}`,
+      `Nombre d'encaissements : ${formatNumber(day.history.length)}`,
+      `Montant moyen : ${formatFCFA(getDayAverage(day))}`,
+    ].join('\n');
+  }
+
+  function showShareMessage(message, type = 'success') {
+    shareMessage.textContent = message;
+    shareMessage.dataset.type = type;
+    shareMessage.hidden = false;
+  }
+
+  function clearShareMessage() {
+    shareMessage.textContent = '';
+    shareMessage.hidden = true;
+    delete shareMessage.dataset.type;
+  }
+
+  async function copyShareText(text) {
+    if (
+      navigator.clipboard &&
+      typeof navigator.clipboard.writeText === 'function'
+    ) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {
+        // Le presse-papiers moderne a échoué : on tente l'ancienne méthode.
+      }
+    }
+
+    const previousFocus =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.setAttribute('aria-hidden', 'true');
+    textarea.style.position = 'fixed';
+    textarea.style.top = '0';
+    textarea.style.left = '-9999px';
+    textarea.style.opacity = '0';
+    document.body.append(textarea);
+    textarea.focus({ preventScroll: true });
+    textarea.select();
+    textarea.setSelectionRange(0, text.length);
+
+    let copied = false;
+
+    try {
+      copied = document.execCommand('copy');
+    } catch {
+      copied = false;
+    }
+
+    textarea.remove();
+
+    if (canReceiveFocus(previousFocus)) {
+      previousFocus.focus({ preventScroll: true });
+    }
+
+    return copied;
+  }
+
+  async function shareSummary() {
+    const day = state.currentDay;
+
+    if (!day || day.status !== 'finished' || shareInProgress) {
+      return;
+    }
+
+    shareInProgress = true;
+    clearShareMessage();
+
+    const text = buildShareText(day);
+    const dateText = formatShareDate(getFinishedDayDateString(day));
+    const title = `Ma Recette — ${dateText}`;
+
+    try {
+      if (typeof navigator.share === 'function') {
+        try {
+          await navigator.share({ title, text });
+          announce('Journée partagée.');
+          return;
+        } catch (error) {
+          if (error && error.name === 'AbortError') {
+            announce('Partage annulé.');
+            return;
+          }
+          // Partage refusé ou indisponible : on copie le texte à la place.
+        }
+      }
+
+      const copied = await copyShareText(text);
+
+      if (copied) {
+        showShareMessage('Texte copié dans le presse-papiers.', 'success');
+        announce('Texte de la journée copié.');
+      } else {
+        showShareMessage(
+          'Impossible de copier le texte sur cet appareil.',
+          'error'
+        );
+        announce('Impossible de copier le texte.');
+      }
+    } finally {
+      shareInProgress = false;
+    }
+  }
+
   /* ---------- Affichage de Journée terminée ---------- */
 
   function renderSummary() {
@@ -861,8 +1009,7 @@
     summaryCount.textContent = countText;
     setFitVariable(summaryCount, '--summary-stat-size', countText, 9.2, 42);
 
-    const average = count === 0 ? 0 : Math.round(day.total / count);
-    const averageText = formatFCFA(average);
+    const averageText = formatFCFA(getDayAverage(day));
     summaryAverage.textContent = averageText;
     setFitVariable(
       summaryAverage,
@@ -1236,6 +1383,7 @@
     }
 
     day.status = 'finished';
+    clearShareMessage();
     persistState();
     renderAll();
     summaryScreen.focus({ preventScroll: true });
@@ -1286,6 +1434,7 @@
     }
 
     state.currentDay = null;
+    clearShareMessage();
     persistState();
     renderAll();
     startDayBtn.focus({ preventScroll: true });
@@ -1303,6 +1452,7 @@
     state.days = state.days.filter((entry) => entry.id !== day.id);
     day.status = 'active';
     editMode = false;
+    clearShareMessage();
     renderQuickMode();
     persistState();
     renderAll();
@@ -1756,6 +1906,7 @@
   finishDayBtn.addEventListener('click', openFinishConfirm);
   finishCancelBtn.addEventListener('click', () => closeFinishConfirm());
   finishSubmitBtn.addEventListener('click', confirmFinishDay);
+  shareDayBtn.addEventListener('click', shareSummary);
   closeSummaryBtn.addEventListener('click', closeSummary);
   resumeDayBtn.addEventListener('click', resumeCurrentDay);
 

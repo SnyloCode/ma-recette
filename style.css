@@ -289,7 +289,8 @@ button:focus-visible {
   stroke-linejoin: round;
 }
 
-.backup-message {
+.backup-message,
+.share-message {
   position: fixed;
   left: 50%;
   bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
@@ -312,7 +313,8 @@ button:focus-visible {
   pointer-events: none;
 }
 
-.backup-message[data-type="error"] {
+.backup-message[data-type="error"],
+.share-message[data-type="error"] {
   border-color: #efc4bc;
   background: #fdf1ee;
   color: #a93121;
@@ -1054,7 +1056,8 @@ button:focus-visible {
 }
 
 .summary-close-btn,
-.summary-resume-btn {
+.summary-resume-btn,
+.summary-share-btn {
   width: 100%;
   min-height: clamp(44px, 7.4dvh, 56px);
   display: flex;
@@ -1082,6 +1085,14 @@ button:focus-visible {
   box-shadow: 0 2px 0 #cfe5d1;
 }
 
+.summary-share-btn {
+  background: linear-gradient(180deg, #2fae49 0%, #22943b 100%);
+  color: #ffffff;
+  box-shadow:
+    0 2px 0 #1b8232,
+    0 6px 14px rgba(43, 164, 68, 0.18);
+}
+
 .summary-resume-btn {
   background: #dff4fe;
   color: var(--blue-ink);
@@ -1089,10 +1100,22 @@ button:focus-visible {
 }
 
 .summary-close-btn svg,
-.summary-resume-btn svg {
+.summary-resume-btn svg,
+.summary-share-btn svg {
   flex: none;
   width: clamp(20px, 5.6vw, 25px);
   height: auto;
+}
+
+.summary-share-btn svg {
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.summary-share-btn svg path {
+  fill: none;
 }
 
 .summary-close-btn svg path {
@@ -1698,6 +1721,10 @@ button:focus-visible {
     background: #cdecfd;
   }
 
+  .summary-share-btn:hover {
+    background: linear-gradient(180deg, #2aa744 0%, #218d39 100%);
+  }
+
   .confirm-cancel-btn:hover {
     background: #dde5df;
   }
@@ -1782,6 +1809,12 @@ button:focus-visible {
   background: #c6e9fc;
   box-shadow: 0 1px 0 #bfe6fa;
   transform: translateY(1px);
+}
+
+.summary-share-btn:active {
+  background: var(--green-strong);
+  box-shadow: 0 1px 0 #1e8536;
+  transform: translateY(2px);
 }
 
 .confirm-cancel-btn:active {
@@ -2019,7 +2052,8 @@ button:focus-visible {
   }
 
   .summary-close-btn,
-  .summary-resume-btn {
+  .summary-resume-btn,
+  .summary-share-btn {
     min-height: 40px;
     font-size: clamp(0.9rem, 3.8vw, 1.05rem);
   }
@@ -2131,7 +2165,8 @@ button:focus-visible {
     font-size: 0.69rem;
   }
 
-  .backup-message {
+  .backup-message,
+  .share-message {
     bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
     padding: 6px 11px;
     font-size: 0.68rem;
@@ -2421,21 +2456,23 @@ button:focus-visible {
 
   .summary-actions {
     max-width: 560px;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
   }
 
   .summary-close-btn,
-  .summary-resume-btn {
+  .summary-resume-btn,
+  .summary-share-btn {
     min-height: 0;
     height: clamp(32px, 10.5dvh, 40px);
-    padding: 4px 10px;
+    padding: 4px 8px;
     border-radius: 15px;
-    font-size: clamp(0.8rem, 3dvh, 0.96rem);
+    font-size: clamp(0.76rem, 2.8dvh, 0.92rem);
   }
 
   .summary-close-btn svg,
-  .summary-resume-btn svg {
+  .summary-resume-btn svg,
+  .summary-share-btn svg {
     width: clamp(17px, 5dvh, 21px);
   }
 

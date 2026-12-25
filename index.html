@@ -298,11 +298,14 @@
       </div>
 
       <div class="summary-actions">
-        <button class="summary-close-btn" id="closeSummaryBtn" type="button">
+        <button class="summary-share-btn" id="shareDayBtn" type="button">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <path d="M6 6l12 12M18 6 6 18"/>
+            <path d="M8.8 10.6l6.4-3.7M8.8 13.4l6.4 3.7"/>
+            <circle cx="18" cy="5.5" r="2.4"/>
+            <circle cx="6" cy="12" r="2.4"/>
+            <circle cx="18" cy="18.5" r="2.4"/>
           </svg>
-          <span>Fermer</span>
+          <span>Partager</span>
         </button>
         <button class="summary-resume-btn" id="resumeDayBtn" type="button">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -311,7 +314,15 @@
           </svg>
           <span>Reprendre la journée</span>
         </button>
+        <button class="summary-close-btn" id="closeSummaryBtn" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M6 6l12 12M18 6 6 18"/>
+          </svg>
+          <span>Fermer</span>
+        </button>
       </div>
+
+      <p class="share-message" id="shareMessage" role="status" aria-live="polite" hidden></p>
     </section>
   </div>
 
