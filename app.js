@@ -1,13 +1,13 @@
-/* Ma Recette — comptage du jour, sommes rapides personnalisables et sauvegarde locale */
+/* Ma Recette — accueil, comptage du jour, sommes rapides, fin de journée et sauvegarde locale */
 
 (() => {
   'use strict';
 
-  const RECORD = 85000;
   const MAX_ENTRY_DIGITS = 12;
   const MAX_QUICK_AMOUNTS = 9;
   const DEFAULT_QUICK_AMOUNTS = Object.freeze([100, 200, 500]);
   const STORAGE_KEY = 'ma-recette-state-v1';
+  const STATE_VERSION = 2;
 
   const numberFormatter = new Intl.NumberFormat('fr-FR');
 
@@ -15,8 +15,25 @@
   const formatFCFA = (value) => `${formatNumber(value)} F`;
 
   const isValidAmount = (value) => Number.isSafeInteger(value) && value > 0;
+  const isValidId = (value) =>
+    typeof value === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(value);
 
-  /** Ajuste la taille d'un texte pour qu'il reste dans l'anneau. */
+  function isValidDateString(value) {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      return false;
+    }
+
+    const [year, month, day] = value.split('-').map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+
+    return (
+      date.getUTCFullYear() === year &&
+      date.getUTCMonth() === month - 1 &&
+      date.getUTCDate() === day
+    );
+  }
+
+  /** Ajuste la taille d'un texte pour qu'il reste dans son conteneur. */
   function fitText(text, maxCqw, budgetCqw) {
     let widthInEm = 0;
 
@@ -35,34 +52,158 @@
     return Math.min(maxCqw, budgetCqw / Math.max(widthInEm, 0.01));
   }
 
+  function setFitVariable(element, variableName, text, maxCqw, budgetCqw) {
+    element.style.setProperty(
+      variableName,
+      `${fitText(text, maxCqw, budgetCqw).toFixed(2)}cqw`
+    );
+  }
+
+  function createDayId() {
+    return `day-${Date.now().toString(36)}-${Math.random()
+      .toString(36)
+      .slice(2, 8)}`;
+  }
+
+  function getTodayString(date = new Date()) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
   /* ---------- Sauvegarde locale ---------- */
 
   function createDefaultState() {
     return {
-      total: 0,
-      history: [],
+      version: STATE_VERSION,
+      currentDay: null,
+      days: [],
       quickAmounts: [...DEFAULT_QUICK_AMOUNTS],
     };
   }
 
+  function parseQuickAmounts(value) {
+    if (
+      !Array.isArray(value) ||
+      value.length > MAX_QUICK_AMOUNTS ||
+      !value.every(isValidAmount) ||
+      new Set(value).size !== value.length
+    ) {
+      return null;
+    }
+
+    return value.slice().sort((a, b) => a - b);
+  }
+
+  /** Valide le format actuel : journée en cours + historique des journées. */
+  function parseNewState(data) {
+    if (data.version !== STATE_VERSION) {
+      return null;
+    }
+
+    const quickAmounts = parseQuickAmounts(data.quickAmounts);
+
+    if (!quickAmounts || !Array.isArray(data.days)) {
+      return null;
+    }
+
+    const days = [];
+    const dayIds = new Set();
+
+    for (const rawDay of data.days) {
+      if (!rawDay || typeof rawDay !== 'object' || Array.isArray(rawDay)) {
+        return null;
+      }
+
+      const { id, date, total } = rawDay;
+
+      if (
+        !isValidId(id) ||
+        dayIds.has(id) ||
+        !isValidDateString(date) ||
+        !isValidAmount(total)
+      ) {
+        return null;
+      }
+
+      dayIds.add(id);
+      days.push({ id, date, total });
+    }
+
+    let currentDay = null;
+
+    if (data.currentDay !== null) {
+      const rawDay = data.currentDay;
+
+      if (!rawDay || typeof rawDay !== 'object' || Array.isArray(rawDay)) {
+        return null;
+      }
+
+      const { id, total, history, status } = rawDay;
+
+      if (!isValidId(id) || !Number.isSafeInteger(total) || total < 0) {
+        return null;
+      }
+
+      if (!Array.isArray(history) || !history.every(isValidAmount)) {
+        return null;
+      }
+
+      const historySum = history.reduce((sum, amount) => sum + amount, 0);
+
+      if (!Number.isSafeInteger(historySum) || historySum !== total) {
+        return null;
+      }
+
+      if (status !== 'active' && status !== 'finished') {
+        return null;
+      }
+
+      const existingDay = days.find((entry) => entry.id === id);
+
+      if (status === 'active') {
+        // Une journée en cours ne figure pas dans l'historique des journées terminées.
+        if (existingDay) {
+          return null;
+        }
+      } else if (total === 0) {
+        if (existingDay) {
+          return null;
+        }
+      } else if (!existingDay || existingDay.total !== total) {
+        return null;
+      }
+
+      currentDay = {
+        id,
+        total,
+        history: history.slice(),
+        status,
+      };
+    }
+
+    return {
+      version: STATE_VERSION,
+      currentDay,
+      days,
+      quickAmounts,
+    };
+  }
+
   /**
-   * Lit et valide les données sauvegardées.
-   * Retourne null dès qu'une partie est illisible ou incohérente.
+   * Ancien format (avant l'accueil et la fin de journée) :
+   * { total, history, quickAmounts }. La journée en cours est conservée.
    */
-  function parseStoredState(raw) {
-    if (typeof raw !== 'string') {
-      return null;
-    }
-
-    let data;
-
-    try {
-      data = JSON.parse(raw);
-    } catch {
-      return null;
-    }
-
-    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+  function parseLegacyState(data) {
+    if (
+      !data ||
+      typeof data !== 'object' ||
+      Array.isArray(data) ||
+      !('total' in data) ||
+      !('history' in data) ||
+      !('quickAmounts' in data)
+    ) {
       return null;
     }
 
@@ -82,20 +223,50 @@
       return null;
     }
 
-    if (
-      !Array.isArray(quickAmounts) ||
-      quickAmounts.length > MAX_QUICK_AMOUNTS ||
-      !quickAmounts.every(isValidAmount) ||
-      new Set(quickAmounts).size !== quickAmounts.length
-    ) {
+    const parsedQuickAmounts = parseQuickAmounts(quickAmounts);
+
+    if (!parsedQuickAmounts) {
       return null;
     }
 
     return {
-      total,
-      history: history.slice(),
-      quickAmounts: quickAmounts.slice().sort((a, b) => a - b),
+      version: STATE_VERSION,
+      currentDay:
+        total > 0
+          ? {
+              id: createDayId(),
+              total,
+              history: history.slice(),
+              status: 'active',
+            }
+          : null,
+      days: [],
+      quickAmounts: parsedQuickAmounts,
     };
+  }
+
+  function parseStoredState(raw) {
+    if (typeof raw !== 'string') {
+      return null;
+    }
+
+    let data;
+
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      return null;
+    }
+
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      return null;
+    }
+
+    if (data.version === STATE_VERSION) {
+      return parseNewState(data);
+    }
+
+    return parseLegacyState(data);
   }
 
   function loadState() {
@@ -122,17 +293,28 @@
     }
   }
 
-  /* ---------- Éléments de l'écran principal ---------- */
+  /* ---------- Éléments de l'interface ---------- */
 
   const app = document.getElementById('app');
+  const liveRegion = document.getElementById('liveRegion');
+
+  // Accueil
+  const homeScreen = document.getElementById('homeScreen');
+  const homeRecordValue = document.getElementById('homeRecordValue');
+  const homeRecordHint = document.getElementById('homeRecordHint');
+  const startDayBtn = document.getElementById('startDayBtn');
+
+  // Écran principal
+  const dayScreen = document.getElementById('dayScreen');
   const ringWrap = document.getElementById('ringWrap');
   const ringProgress = document.getElementById('ringProgress');
+  const ringDivider = document.getElementById('ringDivider');
   const totalDisplay = document.getElementById('totalDisplay');
   const recordStatus = document.getElementById('recordStatus');
   const undoBtn = document.getElementById('undoBtn');
   const undoAmount = document.getElementById('undoAmount');
   const openKeypadBtn = document.getElementById('openKeypadBtn');
-  const liveRegion = document.getElementById('liveRegion');
+  const finishDayBtn = document.getElementById('finishDayBtn');
 
   const quickTitle = document.getElementById('quickTitle');
   const quickCount = document.getElementById('quickCount');
@@ -142,8 +324,28 @@
   const doneEditBtn = document.getElementById('doneEditBtn');
   const quickAdds = document.getElementById('quickAdds');
 
-  /* ---------- Éléments du clavier numérique ---------- */
+  // Écran Journée terminée
+  const summaryScreen = document.getElementById('summaryScreen');
+  const summaryTotal = document.getElementById('summaryTotal');
+  const summaryZeroNote = document.getElementById('summaryZeroNote');
+  const summaryCount = document.getElementById('summaryCount');
+  const summaryAverage = document.getElementById('summaryAverage');
+  const summaryDiff = document.getElementById('summaryDiff');
+  const summaryDiffArrow = document.getElementById('summaryDiffArrow');
+  const summaryDiffText = document.getElementById('summaryDiffText');
+  const summaryOldRecord = document.getElementById('summaryOldRecord');
+  const closeSummaryBtn = document.getElementById('closeSummaryBtn');
+  const resumeDayBtn = document.getElementById('resumeDayBtn');
 
+  // Confirmation de fin de journée
+  const finishOverlay = document.getElementById('finishOverlay');
+  const finishDialog = document.getElementById('finishDialog');
+  const finishDialogTotal = document.getElementById('finishDialogTotal');
+  const finishDialogMessage = document.getElementById('finishDialogMessage');
+  const finishCancelBtn = document.getElementById('finishCancelBtn');
+  const finishSubmitBtn = document.getElementById('finishSubmitBtn');
+
+  // Clavier numérique
   const overlay = document.getElementById('keypadOverlay');
   const sheet = document.getElementById('keypadSheet');
   const keypadTitle = document.getElementById('keypadTitle');
@@ -153,7 +355,7 @@
   const keypadConfirm = document.getElementById('keypadConfirm');
   const keypadKeys = Array.from(document.querySelectorAll('.key'));
 
-  /* ---------- État ---------- */
+  /* ---------- État de l'interface ---------- */
 
   const state = loadState();
 
@@ -162,37 +364,125 @@
   let keypadOpen = false;
   let keypadContext = 'total'; // « total » ou « quick »
   let lastFocusedBeforeKeypad = null;
+  let finishConfirmOpen = false;
+  let lastFocusedBeforeFinish = null;
   let liveMessageTimer = null;
 
-  /* ---------- Affichage principal ---------- */
+  /* ---------- Journées et record ---------- */
 
-  function render() {
-    const totalText = formatFCFA(state.total);
+  function activeDay() {
+    return state.currentDay && state.currentDay.status === 'active'
+      ? state.currentDay
+      : null;
+  }
+
+  /** Meilleur total des journées terminées, en excluant éventuellement une journée. */
+  function getRecord(excludeId = null) {
+    let best = null;
+
+    for (const day of state.days) {
+      if (day.id === excludeId) {
+        continue;
+      }
+
+      if (best === null || day.total > best) {
+        best = day.total;
+      }
+    }
+
+    return best;
+  }
+
+  function currentScreenName() {
+    if (!state.currentDay) {
+      return 'home';
+    }
+
+    return state.currentDay.status === 'finished' ? 'summary' : 'main';
+  }
+
+  function renderScreen() {
+    const screen = currentScreenName();
+
+    homeScreen.hidden = screen !== 'home';
+    dayScreen.hidden = screen !== 'main';
+    summaryScreen.hidden = screen !== 'summary';
+    app.dataset.screen = screen;
+  }
+
+  /* ---------- Affichage de l'accueil ---------- */
+
+  function renderHome() {
+    const record = getRecord();
+
+    if (record === null) {
+      homeRecordValue.textContent = 'Aucun record';
+      homeRecordValue.classList.add('is-empty');
+      homeRecordValue.style.removeProperty('--home-record-size');
+      homeRecordHint.hidden = false;
+      return;
+    }
+
+    const recordText = formatFCFA(record);
+    homeRecordValue.textContent = recordText;
+    homeRecordValue.classList.remove('is-empty');
+    homeRecordHint.hidden = true;
+    setFitVariable(homeRecordValue, '--home-record-size', recordText, 20, 94);
+  }
+
+  /* ---------- Affichage de l'écran principal ---------- */
+
+  function renderMain() {
+    const day = state.currentDay;
+    const total = day ? day.total : 0;
+    const history = day ? day.history : [];
+    const totalText = formatFCFA(total);
+
     totalDisplay.textContent = totalText;
-    totalDisplay.style.setProperty(
-      '--total-size',
-      `${fitText(totalText, 16.5, 66).toFixed(2)}cqw`
+
+    const record = getRecord(
+      day && day.status === 'finished' ? day.id : null
     );
+    const hasRecord = record !== null;
+    const isNewRecord = hasRecord && total > record;
 
-    const isNewRecord = state.total > RECORD;
-    const statusText = isNewRecord
-      ? 'Nouveau record'
-      : `Encore ${formatFCFA(Math.max(RECORD - state.total, 0))}`;
+    if (hasRecord) {
+      const statusText = isNewRecord
+        ? 'Nouveau record'
+        : `Encore ${formatFCFA(Math.max(record - total, 0))}`;
 
-    recordStatus.textContent = statusText;
-    recordStatus.classList.toggle('is-record', isNewRecord);
-    recordStatus.style.setProperty(
-      '--status-size',
-      `${fitText(statusText, 7.3, 58).toFixed(2)}cqw`
-    );
+      recordStatus.textContent = statusText;
+      recordStatus.hidden = false;
+      ringDivider.hidden = false;
+      recordStatus.classList.toggle('is-record', isNewRecord);
+      setFitVariable(recordStatus, '--status-size', statusText, 7.3, 58);
+    } else {
+      recordStatus.textContent = '';
+      recordStatus.hidden = true;
+      ringDivider.hidden = true;
+      recordStatus.classList.remove('is-record');
+    }
 
-    const progress = Math.max(0, Math.min(state.total / RECORD, 1));
-    ringProgress.style.strokeDashoffset = String(100 - progress * 100);
-    ringProgress.style.opacity = progress === 0 ? '0' : '1';
+    ringWrap.classList.toggle('is-no-record', !hasRecord);
     ringWrap.classList.toggle('is-record', isNewRecord);
 
-    const lastAddition = state.history[state.history.length - 1];
-    const canUndo = state.history.length > 0;
+    setFitVariable(
+      totalDisplay,
+      '--total-size',
+      totalText,
+      hasRecord ? 16.5 : 20,
+      hasRecord ? 66 : 68
+    );
+
+    const progress = hasRecord
+      ? Math.max(0, Math.min(total / record, 1))
+      : 0;
+
+    ringProgress.style.strokeDashoffset = String(100 - progress * 100);
+    ringProgress.style.opacity = progress === 0 ? '0' : '1';
+
+    const lastAddition = history[history.length - 1];
+    const canUndo = history.length > 0;
 
     undoBtn.disabled = !canUndo;
     undoBtn.classList.toggle('is-empty', !canUndo);
@@ -221,6 +511,86 @@
     }
   }
 
+  /* ---------- Affichage de Journée terminée ---------- */
+
+  function renderSummary() {
+    const day = state.currentDay;
+
+    if (!day || day.status !== 'finished') {
+      return;
+    }
+
+    const totalText = formatFCFA(day.total);
+    summaryTotal.textContent = totalText;
+    setFitVariable(summaryTotal, '--summary-total-size', totalText, 19.5, 90);
+    summaryZeroNote.hidden = day.total !== 0;
+
+    const count = day.history.length;
+    const countText = formatNumber(count);
+    summaryCount.textContent = countText;
+    setFitVariable(summaryCount, '--summary-stat-size', countText, 9.2, 42);
+
+    const average = count === 0 ? 0 : Math.round(day.total / count);
+    const averageText = formatFCFA(average);
+    summaryAverage.textContent = averageText;
+    setFitVariable(
+      summaryAverage,
+      '--summary-stat-size',
+      averageText,
+      9.2,
+      42
+    );
+
+    const oldRecord = getRecord(day.id);
+    let trend = 'none';
+    let diffText = 'Aucun ancien record';
+    let oldRecordText = '';
+    let arrowPath = 'M12 19V5M6 11l6-6 6 6';
+
+    if (oldRecord !== null) {
+      const difference = day.total - oldRecord;
+
+      if (difference < 0) {
+        trend = 'down';
+        diffText = `-${formatFCFA(Math.abs(difference))}`;
+        arrowPath = 'M12 5v14M6 13l6 6 6-6';
+      } else if (difference > 0) {
+        trend = 'up';
+        diffText = `+${formatFCFA(difference)}`;
+      } else {
+        trend = 'up';
+        diffText = '0 F';
+      }
+
+      oldRecordText = `(Ancien record : ${formatFCFA(oldRecord)})`;
+    }
+
+    summaryDiff.dataset.trend = trend;
+    summaryDiffArrow.setAttribute('d', arrowPath);
+    summaryDiffText.textContent = diffText;
+    setFitVariable(summaryDiff, '--summary-diff-size', diffText, 11.5, 60);
+
+    summaryOldRecord.textContent = oldRecordText;
+    summaryOldRecord.hidden = oldRecordText === '';
+
+    if (oldRecordText) {
+      setFitVariable(
+        summaryOldRecord,
+        '--summary-old-size',
+        oldRecordText,
+        4.2,
+        84
+      );
+    }
+  }
+
+  function renderAll() {
+    renderScreen();
+    renderHome();
+    renderMain();
+    renderSummary();
+  }
+
   function announce(message) {
     window.clearTimeout(liveMessageTimer);
     liveRegion.textContent = '';
@@ -230,37 +600,220 @@
   }
 
   function describeRecordState() {
-    return state.total > RECORD
-      ? 'Nouveau record.'
-      : `Encore ${formatFCFA(Math.max(RECORD - state.total, 0))}.`;
+    const record = getRecord();
+
+    if (record === null) {
+      return '';
+    }
+
+    const total = state.currentDay ? state.currentDay.total : 0;
+
+    if (total > record) {
+      return 'Nouveau record.';
+    }
+
+    return `Encore ${formatFCFA(Math.max(record - total, 0))}.`;
   }
 
+  function describeTotal(total) {
+    const recordState = describeRecordState();
+    return `Total : ${formatFCFA(total)}.${recordState ? ` ${recordState}` : ''}`;
+  }
+
+  /* ---------- Ajouts et annulation ---------- */
+
   function addAmount(amount) {
-    if (!isValidAmount(amount)) {
+    const day = activeDay();
+
+    if (!day || !isValidAmount(amount) || !Number.isSafeInteger(day.total + amount)) {
       return;
     }
 
-    state.total += amount;
-    state.history.push(amount);
+    day.total += amount;
+    day.history.push(amount);
     persistState();
-    render();
-    announce(
-      `${formatFCFA(amount)} ajoutés. Total : ${formatFCFA(state.total)}. ${describeRecordState()}`
-    );
+    renderMain();
+    announce(`${formatFCFA(amount)} ajoutés. ${describeTotal(day.total)}`);
   }
 
   function undoLastAddition() {
-    if (state.history.length === 0) {
+    const day = activeDay();
+
+    if (!day || day.history.length === 0) {
       return;
     }
 
-    const removedAmount = state.history.pop();
-    state.total = Math.max(0, state.total - removedAmount);
+    const removedAmount = day.history.pop();
+    day.total = Math.max(0, day.total - removedAmount);
     persistState();
-    render();
+    renderMain();
     announce(
-      `Ajout de ${formatFCFA(removedAmount)} annulé. Total : ${formatFCFA(state.total)}. ${describeRecordState()}`
+      `Ajout de ${formatFCFA(removedAmount)} annulé. ${describeTotal(day.total)}`
     );
+  }
+
+  /* ---------- Cycle de vie d'une journée ---------- */
+
+  function startNewDay() {
+    if (state.currentDay) {
+      return;
+    }
+
+    state.currentDay = {
+      id: createDayId(),
+      total: 0,
+      history: [],
+      status: 'active',
+    };
+
+    editMode = false;
+    renderQuickMode();
+    persistState();
+    renderAll();
+    dayScreen.focus({ preventScroll: true });
+    announce('Nouvelle journée commencée. Total : 0 F.');
+  }
+
+  function openFinishConfirm() {
+    const day = activeDay();
+
+    if (!day || keypadOpen || finishConfirmOpen) {
+      return;
+    }
+
+    finishConfirmOpen = true;
+    lastFocusedBeforeFinish =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : finishDayBtn;
+
+    const totalText = formatFCFA(day.total);
+    finishDialogTotal.textContent = totalText;
+    setFitVariable(
+      finishDialogTotal,
+      '--confirm-total-size',
+      totalText,
+      12,
+      82
+    );
+
+    finishDialogMessage.textContent =
+      day.total > 0
+        ? "Le total de la journée sera enregistré dans l'historique."
+        : "Cette journée est à 0 F : elle ne sera pas enregistrée dans l'historique.";
+
+    finishOverlay.hidden = false;
+    document.body.classList.add('is-modal-open');
+    app.setAttribute('inert', '');
+
+    window.requestAnimationFrame(() => {
+      finishCancelBtn.focus({ preventScroll: true });
+    });
+  }
+
+  function closeFinishConfirm({ restoreFocus = true } = {}) {
+    if (!finishConfirmOpen) {
+      return;
+    }
+
+    finishConfirmOpen = false;
+    finishOverlay.hidden = true;
+    document.body.classList.remove('is-modal-open');
+    app.removeAttribute('inert');
+
+    let focusTarget = lastFocusedBeforeFinish;
+    lastFocusedBeforeFinish = null;
+
+    if (!restoreFocus) {
+      return;
+    }
+
+    if (!canReceiveFocus(focusTarget)) {
+      focusTarget = finishDayBtn;
+    }
+
+    if (canReceiveFocus(focusTarget)) {
+      focusTarget.focus({ preventScroll: true });
+    }
+  }
+
+  function finishCurrentDay() {
+    const day = activeDay();
+
+    if (!day) {
+      return;
+    }
+
+    if (editMode) {
+      editMode = false;
+      renderQuickMode();
+    }
+
+    // Une même journée n'est jamais comptée deux fois : on remplace son entrée éventuelle.
+    const existingIndex = state.days.findIndex((entry) => entry.id === day.id);
+
+    if (existingIndex !== -1) {
+      state.days.splice(existingIndex, 1);
+    }
+
+    if (day.total > 0) {
+      state.days.push({
+        id: day.id,
+        date: getTodayString(),
+        total: day.total,
+      });
+    }
+
+    day.status = 'finished';
+    persistState();
+    renderAll();
+    summaryScreen.focus({ preventScroll: true });
+    announce(
+      day.total > 0
+        ? `Journée terminée. Total : ${formatFCFA(day.total)}.`
+        : 'Journée terminée. Aucun montant enregistré.'
+    );
+  }
+
+  function confirmFinishDay() {
+    if (!finishConfirmOpen) {
+      return;
+    }
+
+    closeFinishConfirm({ restoreFocus: false });
+    finishCurrentDay();
+  }
+
+  function closeSummary() {
+    const day = state.currentDay;
+
+    if (!day || day.status !== 'finished') {
+      return;
+    }
+
+    state.currentDay = null;
+    persistState();
+    renderAll();
+    startDayBtn.focus({ preventScroll: true });
+    announce("Retour à l'accueil.");
+  }
+
+  function resumeCurrentDay() {
+    const day = state.currentDay;
+
+    if (!day || day.status !== 'finished') {
+      return;
+    }
+
+    // La journée redevient « en cours » : elle sera enregistrée à nouveau à sa fermeture.
+    state.days = state.days.filter((entry) => entry.id !== day.id);
+    day.status = 'active';
+    editMode = false;
+    renderQuickMode();
+    persistState();
+    renderAll();
+    dayScreen.focus({ preventScroll: true });
+    announce(`Journée reprise. ${describeTotal(day.total)}`);
   }
 
   /* ---------- Sommes rapides personnalisables ---------- */
@@ -553,13 +1106,19 @@
   }
 
   function openKeypad(context = 'total') {
-    if (keypadOpen) {
+    if (keypadOpen || finishConfirmOpen) {
+      return;
+    }
+
+    if (context === 'total' && !activeDay()) {
       return;
     }
 
     if (
       context === 'quick' &&
-      (!editMode || state.quickAmounts.length >= MAX_QUICK_AMOUNTS)
+      (!activeDay() ||
+        !editMode ||
+        state.quickAmounts.length >= MAX_QUICK_AMOUNTS)
     ) {
       return;
     }
@@ -647,30 +1206,30 @@
     closeKeypad();
   }
 
-  function trapFocus(event) {
+  function trapFocusWithin(container, event) {
     const focusable = Array.from(
-      sheet.querySelectorAll(
+      container.querySelectorAll(
         'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
       )
     ).filter((element) => element.offsetParent !== null);
 
     if (focusable.length === 0) {
       event.preventDefault();
-      sheet.focus();
+      container.focus();
       return;
     }
 
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
 
-    if (!sheet.contains(document.activeElement)) {
+    if (!container.contains(document.activeElement)) {
       event.preventDefault();
       first.focus();
       return;
     }
 
     if (event.shiftKey) {
-      if (document.activeElement === first || document.activeElement === sheet) {
+      if (document.activeElement === first || document.activeElement === container) {
         event.preventDefault();
         last.focus();
       }
@@ -684,6 +1243,19 @@
   }
 
   /* ---------- Écouteurs ---------- */
+
+  startDayBtn.addEventListener('click', startNewDay);
+  finishDayBtn.addEventListener('click', openFinishConfirm);
+  finishCancelBtn.addEventListener('click', () => closeFinishConfirm());
+  finishSubmitBtn.addEventListener('click', confirmFinishDay);
+  closeSummaryBtn.addEventListener('click', closeSummary);
+  resumeDayBtn.addEventListener('click', resumeCurrentDay);
+
+  finishOverlay.addEventListener('click', (event) => {
+    if (event.target === finishOverlay) {
+      closeFinishConfirm();
+    }
+  });
 
   quickAdds.addEventListener('click', (event) => {
     if (!(event.target instanceof Element)) {
@@ -734,6 +1306,19 @@
   });
 
   document.addEventListener('keydown', (event) => {
+    if (finishConfirmOpen) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeFinishConfirm();
+        return;
+      }
+
+      if (event.key === 'Tab') {
+        trapFocusWithin(finishDialog, event);
+      }
+      return;
+    }
+
     if (!keypadOpen) {
       if (editMode && event.key === 'Escape') {
         event.preventDefault();
@@ -749,7 +1334,7 @@
     }
 
     if (event.key === 'Tab') {
-      trapFocus(event);
+      trapFocusWithin(sheet, event);
       return;
     }
 
@@ -781,7 +1366,7 @@
     }
   });
 
-  // Premier affichage : état sauvegardé ou valeurs par défaut.
-  render();
+  // Premier affichage : accueil, journée en cours ou journée terminée.
   renderQuickMode();
+  renderAll();
 })();

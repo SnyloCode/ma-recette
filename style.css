@@ -1,4 +1,4 @@
-/* Ma Recette — Étape 1 : écran de comptage du jour */
+/* Ma Recette — accueil, comptage du jour, sommes rapides et fin de journée */
 
 :root {
   --green: #2fac49;
@@ -71,7 +71,9 @@ button:focus-visible {
 
 .add-btn:focus-visible,
 .sheet-confirm:focus-visible,
-.quick-done-btn:focus-visible {
+.quick-done-btn:focus-visible,
+.start-day-btn:focus-visible,
+.confirm-submit-btn:focus-visible {
   outline-color: #153f26;
 }
 
@@ -141,11 +143,153 @@ button:focus-visible {
   flex: 1 1 auto;
   min-height: 0;
   padding-top: clamp(8px, 1.8dvh, 16px);
-  padding-bottom: clamp(16px, 12dvh, 100px);
+  padding-bottom: clamp(6px, 2dvh, 18px);
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: clamp(14px, 2.7dvh, 24px);
+  gap: clamp(12px, 2.3dvh, 20px);
+}
+
+.home-screen:focus,
+.main:focus,
+.summary-screen:focus {
+  outline: none;
+}
+
+/* ---------- Écran d'accueil ---------- */
+
+.home-screen {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: clamp(6px, 1.6dvh, 16px);
+}
+
+.home-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(20px, 4.2dvh, 36px);
+  padding-bottom: clamp(8px, 2dvh, 18px);
+}
+
+.home-record-card {
+  container-type: inline-size;
+  flex: none;
+  width: 100%;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(16px, 3dvh, 28px) clamp(14px, 4vw, 24px) clamp(14px, 2.6dvh, 22px);
+  border: 1.5px solid #e5ede7;
+  border-radius: clamp(22px, 7vw, 30px);
+  background: #ffffff;
+  box-shadow: 0 8px 24px rgba(31, 80, 46, 0.06);
+  text-align: center;
+}
+
+.home-trophy {
+  display: block;
+  width: clamp(78px, 23cqw, 112px);
+  height: auto;
+  margin-bottom: clamp(2px, 1.2cqw, 8px);
+}
+
+.home-record-label {
+  margin: 0;
+  color: #0d120f;
+  font-size: clamp(1.1rem, 5.2cqw, 1.55rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.home-record-value {
+  max-width: 100%;
+  margin: clamp(2px, 1.4cqw, 6px) 0 0;
+  color: #0b100d;
+  font-size: clamp(0.95rem, var(--home-record-size, 17cqw), 3.6rem);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+}
+
+.home-record-value.is-empty {
+  color: #2c4034;
+  font-size: clamp(1.15rem, 8.8cqw, 1.65rem);
+  letter-spacing: -0.02em;
+}
+
+.home-record-hint {
+  max-width: 28ch;
+  margin: clamp(8px, 2.4cqw, 12px) 0 0;
+  color: var(--muted);
+  font-size: clamp(0.78rem, 3.4cqw, 0.92rem);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.start-day-btn {
+  flex: none;
+  width: 100%;
+  max-width: 380px;
+  min-height: clamp(108px, 18dvh, 154px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 1.4dvh, 10px);
+  padding: clamp(12px, 2.4dvh, 20px) 20px;
+  border: 0;
+  border-radius: clamp(26px, 8.2vw, 36px);
+  background: linear-gradient(180deg, #2fae49 0%, #22943b 100%);
+  color: #ffffff;
+  box-shadow:
+    0 4px 0 #1b8232,
+    0 12px 26px rgba(43, 164, 68, 0.24);
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    box-shadow 0.1s ease,
+    transform 0.08s ease;
+}
+
+.start-day-icon {
+  display: block;
+  width: clamp(34px, 10vw, 48px);
+  height: auto;
+}
+
+.start-day-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: clamp(1.45rem, 7.4vw, 2.05rem);
+  font-weight: 800;
+  line-height: 1.06;
+  letter-spacing: -0.025em;
+  text-align: center;
+}
+
+.home-illustration {
+  flex: none;
+  width: 100%;
+  margin-top: clamp(4px, 1.2dvh, 10px);
+  line-height: 0;
+}
+
+.home-illustration svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: clamp(72px, 16dvh, 140px);
 }
 
 /* ---------- Anneau et total ---------- */
@@ -605,6 +749,417 @@ button:focus-visible {
   box-shadow: none;
 }
 
+/* ---------- Fin de journée (bouton discret) ---------- */
+
+.finish-day-btn {
+  flex: none;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 2vw, 9px);
+  min-height: clamp(34px, 5.6dvh, 44px);
+  padding: 0 clamp(15px, 4.8vw, 23px);
+  border: 1.5px solid #d6ead7;
+  border-radius: 999px;
+  background: #edf8ec;
+  color: #25362c;
+  font-size: clamp(0.76rem, 3.1vw, 0.9rem);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    box-shadow 0.1s ease,
+    transform 0.08s ease;
+}
+
+.finish-day-btn svg {
+  flex: none;
+  width: clamp(16px, 4.8vw, 20px);
+  height: auto;
+}
+
+/* ---------- Écran Journée terminée ---------- */
+
+.summary-screen {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 2.2dvh, 18px);
+  padding-top: clamp(6px, 1.6dvh, 16px);
+  padding-bottom: clamp(4px, 1.4dvh, 12px);
+}
+
+.summary-card {
+  container-type: inline-size;
+  flex: none;
+  width: 100%;
+  max-width: 420px;
+  padding: clamp(14px, 2.6dvh, 24px) clamp(14px, 4.8cqw, 24px)
+    clamp(14px, 2.8dvh, 24px);
+  border: 1.5px solid #d9eeda;
+  border-radius: clamp(22px, 7vw, 30px);
+  background: #edf8ec;
+  text-align: center;
+}
+
+.summary-heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 2.8cqw, 12px);
+}
+
+.summary-heading svg {
+  flex: none;
+  width: clamp(25px, 7.4cqw, 36px);
+  height: auto;
+}
+
+.summary-heading h2 {
+  margin: 0;
+  color: #0d120f;
+  font-size: clamp(1.08rem, 4.9cqw, 1.45rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+
+.summary-total {
+  margin: clamp(4px, 1.2cqw, 10px) 0 0;
+  max-width: 100%;
+  color: #0b100d;
+  font-size: clamp(0.95rem, var(--summary-total-size, 19.5cqw), 4.3rem);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  line-height: 1.04;
+  white-space: nowrap;
+}
+
+.summary-zero-note {
+  margin: clamp(4px, 1.4cqw, 8px) 0 0;
+  color: #6b4a12;
+  font-size: clamp(0.74rem, 3cqw, 0.86rem);
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.summary-divider {
+  width: 100%;
+  height: 1.5px;
+  margin: clamp(9px, 2.2cqw, 15px) 0;
+  border-radius: 999px;
+  background: #cbe4cc;
+}
+
+.summary-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+
+.summary-stat {
+  min-width: 0;
+  padding: 0 clamp(4px, 1.6cqw, 10px);
+}
+
+.summary-stat + .summary-stat {
+  border-left: 1.5px solid #cbe4cc;
+}
+
+.summary-stat-label {
+  margin: 0;
+  color: #35473c;
+  font-size: clamp(0.7rem, 3.15cqw, 0.9rem);
+  font-weight: 700;
+  line-height: 1.24;
+}
+
+.summary-stat-value {
+  margin: clamp(3px, 1.2cqw, 7px) 0 0;
+  max-width: 100%;
+  color: #0b100d;
+  font-size: clamp(0.6rem, var(--summary-stat-size, 9.2cqw), 2rem);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.summary-comparison {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.summary-comparison-label {
+  margin: 0;
+  color: #35473c;
+  font-size: clamp(0.74rem, 3.2cqw, 0.92rem);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.summary-diff {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 1.6cqw, 8px);
+  max-width: 100%;
+  margin: clamp(2px, 1cqw, 5px) 0 0;
+  color: var(--green-deep);
+  font-size: clamp(0.9rem, var(--summary-diff-size, 11.5cqw), 2.15rem);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+  white-space: nowrap;
+}
+
+.summary-diff svg {
+  flex: none;
+  width: clamp(21px, 6.5cqw, 32px);
+  height: auto;
+}
+
+.summary-diff svg path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.summary-diff[data-trend="down"] {
+  color: #d97312;
+}
+
+.summary-diff[data-trend="none"] {
+  color: var(--muted);
+  font-size: clamp(0.95rem, 4cqw, 1.2rem);
+  white-space: normal;
+}
+
+.summary-diff[data-trend="none"] svg {
+  display: none;
+}
+
+.summary-old-record {
+  margin: clamp(3px, 1.1cqw, 7px) 0 0;
+  max-width: 100%;
+  color: #35473c;
+  font-size: clamp(0.55rem, var(--summary-old-size, 4.2cqw), 0.95rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.summary-actions {
+  flex: none;
+  width: 100%;
+  max-width: 420px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: clamp(7px, 1.5dvh, 11px);
+}
+
+.summary-close-btn,
+.summary-resume-btn {
+  width: 100%;
+  min-height: clamp(44px, 7.4dvh, 56px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 2vw, 10px);
+  padding: 6px 12px;
+  border: 0;
+  border-radius: clamp(17px, 5.2vw, 22px);
+  font-size: clamp(1rem, 4.3vw, 1.22rem);
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    box-shadow 0.1s ease,
+    transform 0.08s ease;
+}
+
+.summary-close-btn {
+  background: #e7f4e7;
+  color: #142019;
+  box-shadow: 0 2px 0 #cfe5d1;
+}
+
+.summary-resume-btn {
+  background: #dff4fe;
+  color: var(--blue-ink);
+  box-shadow: 0 2px 0 #bfe6fa;
+}
+
+.summary-close-btn svg,
+.summary-resume-btn svg {
+  flex: none;
+  width: clamp(20px, 5.6vw, 25px);
+  height: auto;
+}
+
+.summary-close-btn svg path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.7;
+  stroke-linecap: round;
+}
+
+.summary-resume-btn svg path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---------- Confirmation de fin de journée ---------- */
+
+.confirm-overlay[hidden] {
+  display: none;
+}
+
+.confirm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(14px, env(safe-area-inset-top, 0px)) 14px
+    max(14px, env(safe-area-inset-bottom, 0px));
+  background: rgba(9, 22, 13, 0.48);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  overscroll-behavior: contain;
+  animation: overlay-in 0.2s ease-out both;
+}
+
+.confirm-dialog {
+  container-type: inline-size;
+  width: 100%;
+  max-width: 360px;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: clamp(18px, 5vw, 26px) clamp(16px, 5vw, 24px)
+    clamp(16px, 4.6vw, 22px);
+  border-radius: clamp(24px, 7.4vw, 30px);
+  background: var(--surface);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.24);
+  text-align: center;
+  outline: none;
+  animation: confirm-in 0.24s cubic-bezier(0.2, 0.8, 0.25, 1) both;
+}
+
+@keyframes confirm-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.confirm-icon {
+  display: grid;
+  place-items: center;
+  width: clamp(40px, 11.5cqw, 48px);
+  height: clamp(40px, 11.5cqw, 48px);
+  margin: 0 auto clamp(6px, 2cqw, 10px);
+  border-radius: 50%;
+  background: #e9f5ea;
+  color: #238d3b;
+}
+
+.confirm-icon svg {
+  width: 56%;
+  height: auto;
+}
+
+.confirm-dialog h2 {
+  margin: 0;
+  color: #0d120f;
+  font-size: clamp(1.18rem, 5cqw, 1.42rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.confirm-total {
+  margin: clamp(4px, 1.4cqw, 8px) 0 0;
+  max-width: 100%;
+  color: #0b100d;
+  font-size: clamp(1rem, var(--confirm-total-size, 12cqw), 2.75rem);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+  white-space: nowrap;
+}
+
+.confirm-message {
+  margin: clamp(6px, 1.8cqw, 10px) 0 0;
+  color: var(--muted);
+  font-size: clamp(0.8rem, 3.4cqw, 0.92rem);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.confirm-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: clamp(8px, 2.4cqw, 11px);
+  margin-top: clamp(14px, 4.2cqw, 20px);
+}
+
+.confirm-cancel-btn,
+.confirm-submit-btn {
+  min-width: 0;
+  height: clamp(44px, 6.4dvh, 50px);
+  padding: 0 8px;
+  border: 0;
+  border-radius: clamp(13px, 4cqw, 16px);
+  font-size: clamp(0.82rem, 3.55cqw, 1rem);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    box-shadow 0.1s ease,
+    transform 0.08s ease;
+}
+
+.confirm-cancel-btn {
+  background: #e8eeea;
+  color: #26332b;
+}
+
+.confirm-submit-btn {
+  background: linear-gradient(180deg, var(--green-btn-top) 0%, var(--green-btn-bottom) 100%);
+  color: #ffffff;
+  box-shadow:
+    0 3px 0 #1e8536,
+    0 6px 14px rgba(43, 164, 68, 0.18);
+}
+
 /* ---------- Clavier numérique ---------- */
 
 .keypad-overlay[hidden] {
@@ -844,12 +1399,33 @@ button:focus-visible {
     background: #dff0e1;
   }
 
-  .quick-done-btn:hover {
+  .quick-done-btn:hover,
+  .start-day-btn:hover {
     background: linear-gradient(180deg, #2aa744 0%, #218d39 100%);
   }
 
   .quick-remove-btn:hover {
     background: #c53e32;
+  }
+
+  .finish-day-btn:hover {
+    background: #e0f1e1;
+  }
+
+  .summary-close-btn:hover {
+    background: #dceddd;
+  }
+
+  .summary-resume-btn:hover {
+    background: #cdecfd;
+  }
+
+  .confirm-cancel-btn:hover {
+    background: #dde5df;
+  }
+
+  .confirm-submit-btn:hover {
+    background: linear-gradient(180deg, #2aa744 0%, #218d39 100%);
   }
 
   .undo-btn:not(:disabled):hover {
@@ -898,6 +1474,42 @@ button:focus-visible {
 .undo-btn:not(:disabled):active {
   background: var(--grey-press);
   transform: scale(0.97);
+}
+
+.start-day-btn:active {
+  background: var(--green-strong);
+  box-shadow:
+    0 2px 0 #1b8232,
+    0 6px 16px rgba(43, 164, 68, 0.2);
+  transform: translateY(2px);
+}
+
+.finish-day-btn:active {
+  background: #d5ebd8;
+  transform: scale(0.97);
+}
+
+.summary-close-btn:active {
+  background: #d5ead7;
+  box-shadow: 0 1px 0 #cfe5d1;
+  transform: translateY(1px);
+}
+
+.summary-resume-btn:active {
+  background: #c6e9fc;
+  box-shadow: 0 1px 0 #bfe6fa;
+  transform: translateY(1px);
+}
+
+.confirm-cancel-btn:active {
+  background: #d5ded8;
+  transform: scale(0.97);
+}
+
+.confirm-submit-btn:active {
+  background: var(--green-strong);
+  box-shadow: 0 1px 0 #1e8536;
+  transform: translateY(2px);
 }
 
 .add-btn:active {
@@ -956,8 +1568,39 @@ button:focus-visible {
 
   .main {
     padding-top: 4px;
-    padding-bottom: clamp(8px, 3dvh, 24px);
-    gap: 10px;
+    padding-bottom: clamp(4px, 1.5dvh, 10px);
+    gap: 9px;
+  }
+
+  .home-main {
+    gap: 14px;
+    padding-bottom: 4px;
+  }
+
+  .home-record-card {
+    padding: 11px 16px 10px;
+  }
+
+  .home-trophy {
+    width: clamp(54px, 17cqw, 80px);
+  }
+
+  .start-day-btn {
+    min-height: clamp(88px, 17dvh, 116px);
+    gap: 4px;
+    padding: 10px 16px;
+  }
+
+  .start-day-icon {
+    width: clamp(28px, 8vw, 36px);
+  }
+
+  .start-day-copy {
+    font-size: clamp(1.3rem, 6.6vw, 1.72rem);
+  }
+
+  .home-illustration svg {
+    max-height: clamp(48px, 12dvh, 72px);
   }
 
   .ring-wrap {
@@ -968,16 +1611,89 @@ button:focus-visible {
     height: 46px;
   }
 
+  .app[data-quick-rows="3"] .main {
+    gap: 7px;
+  }
+
+  .app[data-edit-mode="true"][data-quick-rows="3"] .quick-header {
+    margin-bottom: 7px;
+  }
+
+  .app[data-quick-rows="3"] .ring-wrap {
+    width: clamp(116px, min(54vw, 25dvh), 200px);
+  }
+
   .app[data-quick-rows="3"] .quick-btn {
-    height: 44px;
+    height: 40px;
   }
 
   .app[data-quick-rows="3"] .quick-adds {
-    row-gap: 6px;
+    row-gap: 5px;
   }
 
   .action-btn {
     height: 58px;
+  }
+
+  .app[data-quick-rows="3"] .action-btn {
+    height: 52px;
+  }
+
+  .finish-day-btn {
+    min-height: 32px;
+    padding: 0 14px;
+    font-size: 0.76rem;
+  }
+
+  .app[data-quick-rows="3"] .finish-day-btn {
+    min-height: 30px;
+  }
+
+  .finish-day-btn svg {
+    width: 16px;
+  }
+
+  .summary-screen {
+    gap: 8px;
+    padding-top: 4px;
+    padding-bottom: 0;
+  }
+
+  .summary-card {
+    padding: 11px 16px 12px;
+  }
+
+  .summary-divider {
+    margin: 7px 0;
+  }
+
+  .summary-actions {
+    gap: 7px;
+  }
+
+  .summary-close-btn,
+  .summary-resume-btn {
+    min-height: 40px;
+    font-size: clamp(0.9rem, 3.8vw, 1.05rem);
+  }
+
+  .confirm-dialog {
+    padding: 15px 18px 14px;
+  }
+
+  .confirm-icon {
+    width: 38px;
+    height: 38px;
+    margin-bottom: 5px;
+  }
+
+  .confirm-actions {
+    margin-top: 12px;
+  }
+
+  .confirm-cancel-btn,
+  .confirm-submit-btn {
+    height: 42px;
   }
 
   .key {
@@ -1011,6 +1727,72 @@ button:focus-visible {
     margin: 0 auto;
   }
 
+  /* Accueil en paysage : carte du record et bouton côte à côte. */
+  .home-screen {
+    justify-content: center;
+    padding-top: 4px;
+  }
+
+  .home-main {
+    flex-direction: row;
+    width: 100%;
+    max-width: 680px;
+    margin: 0 auto;
+    gap: 16px;
+    padding-bottom: 0;
+  }
+
+  .home-record-card {
+    flex: 1 1 0;
+    max-width: 330px;
+    padding: 10px 14px;
+    border-radius: 22px;
+  }
+
+  .home-trophy {
+    width: clamp(46px, 14dvh, 64px);
+    margin-bottom: 0;
+  }
+
+  .home-record-label {
+    font-size: clamp(0.95rem, 4.2dvh, 1.18rem);
+  }
+
+  .home-record-value {
+    margin-top: 1px;
+    font-size: clamp(0.95rem, var(--home-record-size, 12cqw), 2.2rem);
+  }
+
+  .home-record-value.is-empty {
+    font-size: 1.18rem;
+  }
+
+  .home-record-hint {
+    margin-top: 3px;
+    font-size: 0.74rem;
+  }
+
+  .start-day-btn {
+    flex: 1 1 0;
+    max-width: 300px;
+    min-height: clamp(94px, 30dvh, 124px);
+    gap: 4px;
+    padding: 10px 14px;
+    border-radius: 26px;
+  }
+
+  .start-day-icon {
+    width: 28px;
+  }
+
+  .start-day-copy {
+    font-size: clamp(1.25rem, 6.2dvh, 1.75rem);
+  }
+
+  .home-illustration {
+    display: none;
+  }
+
   .main {
     width: 100%;
     max-width: 680px;
@@ -1019,17 +1801,17 @@ button:focus-visible {
     padding-bottom: 0;
     display: grid;
     grid-template-columns: auto minmax(0, 430px);
-    grid-template-rows: auto auto;
+    grid-template-rows: auto auto auto;
     align-content: center;
     justify-content: center;
     align-items: center;
     column-gap: clamp(16px, 4vw, 32px);
-    row-gap: 10px;
+    row-gap: 8px;
   }
 
   .ring-section {
     grid-column: 1;
-    grid-row: 1 / span 2;
+    grid-row: 1 / span 3;
   }
 
   .ring-wrap {
@@ -1066,15 +1848,36 @@ button:focus-visible {
   .app[data-quick-rows="3"] .main {
     padding-top: 2px;
     padding-bottom: 0;
-    gap: 6px;
+    gap: 5px;
+  }
+
+  .app[data-quick-rows="3"] .ring-wrap {
+    width: clamp(124px, 37dvh, 150px);
+  }
+
+  .app[data-quick-rows="3"] .quick-header {
+    min-height: 36px;
+    margin-bottom: 6px;
+  }
+
+  .app[data-quick-rows="3"] .quick-icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+  }
+
+  .app[data-quick-rows="3"] .quick-add-btn,
+  .app[data-quick-rows="3"] .quick-done-btn {
+    height: 36px;
+    font-size: 0.76rem;
   }
 
   .app[data-quick-rows="3"] .quick-adds {
-    row-gap: 7px;
+    row-gap: 5px;
   }
 
   .app[data-quick-rows="3"] .quick-btn {
-    height: 42px;
+    height: 38px;
   }
 
   .actions {
@@ -1085,8 +1888,166 @@ button:focus-visible {
   }
 
   .action-btn {
-    height: clamp(46px, 14dvh, 58px);
+    height: clamp(44px, 13dvh, 56px);
     border-radius: 16px;
+  }
+
+  .app[data-quick-rows="3"] .action-btn {
+    height: 42px;
+  }
+
+  .finish-day-btn {
+    grid-column: 2;
+    grid-row: 3;
+    justify-self: center;
+    height: clamp(28px, 9dvh, 36px);
+    min-height: 0;
+    padding: 0 14px;
+    gap: 5px;
+    font-size: clamp(0.68rem, 2.9dvh, 0.8rem);
+  }
+
+  .finish-day-btn svg {
+    width: 15px;
+  }
+
+  /* Écran Journée terminée en paysage : carte compacte, boutons sur une ligne. */
+  .summary-screen {
+    gap: 6px;
+    padding-top: 2px;
+    padding-bottom: 0;
+  }
+
+  .summary-card {
+    max-width: 560px;
+    padding: 7px 16px 8px;
+    border-radius: 20px;
+  }
+
+  .summary-heading {
+    gap: 7px;
+  }
+
+  .summary-heading svg {
+    width: 21px;
+  }
+
+  .summary-heading h2 {
+    font-size: clamp(0.92rem, 3.4dvh, 1.04rem);
+  }
+
+  .summary-total {
+    margin-top: 1px;
+    font-size: clamp(0.9rem, var(--summary-total-size, 12cqw), 1.85rem);
+    line-height: 1;
+  }
+
+  .summary-zero-note {
+    margin-top: 0;
+    font-size: 0.66rem;
+    line-height: 1.2;
+  }
+
+  .summary-divider {
+    margin: 4px 0;
+  }
+
+  .summary-stat-label {
+    font-size: clamp(0.64rem, 2.8dvh, 0.74rem);
+    line-height: 1.1;
+  }
+
+  .summary-stat-value {
+    margin-top: 1px;
+    font-size: clamp(0.62rem, var(--summary-stat-size, 7.5cqw), 1.3rem);
+    line-height: 1.05;
+  }
+
+  .summary-comparison-label {
+    font-size: clamp(0.66rem, 2.8dvh, 0.76rem);
+    line-height: 1.15;
+  }
+
+  .summary-diff {
+    margin-top: 0;
+    gap: 4px;
+    font-size: clamp(0.82rem, var(--summary-diff-size, 9cqw), 1.3rem);
+  }
+
+  .summary-diff svg {
+    width: clamp(15px, 4.8dvh, 20px);
+  }
+
+  .summary-diff[data-trend="none"] {
+    font-size: clamp(0.78rem, 2.8dvh, 0.9rem);
+  }
+
+  .summary-old-record {
+    margin-top: 0;
+    font-size: clamp(0.5rem, var(--summary-old-size, 3.6cqw), 0.7rem);
+    line-height: 1.2;
+  }
+
+  .summary-actions {
+    max-width: 560px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .summary-close-btn,
+  .summary-resume-btn {
+    min-height: 0;
+    height: clamp(32px, 10.5dvh, 40px);
+    padding: 4px 10px;
+    border-radius: 15px;
+    font-size: clamp(0.8rem, 3dvh, 0.96rem);
+  }
+
+  .summary-close-btn svg,
+  .summary-resume-btn svg {
+    width: clamp(17px, 5dvh, 21px);
+  }
+
+  /* Confirmation compacte en paysage. */
+  .confirm-overlay {
+    padding: 8px 14px;
+  }
+
+  .confirm-dialog {
+    max-width: 430px;
+    padding: 11px 18px 13px;
+    border-radius: 22px;
+  }
+
+  .confirm-icon {
+    width: 30px;
+    height: 30px;
+    margin-bottom: 3px;
+  }
+
+  .confirm-dialog h2 {
+    font-size: 1.02rem;
+  }
+
+  .confirm-total {
+    margin-top: 1px;
+    font-size: clamp(0.95rem, var(--confirm-total-size, 10cqw), 1.7rem);
+  }
+
+  .confirm-message {
+    margin-top: 3px;
+    font-size: 0.76rem;
+  }
+
+  .confirm-actions {
+    margin-top: 9px;
+    gap: 8px;
+  }
+
+  .confirm-cancel-btn,
+  .confirm-submit-btn {
+    height: clamp(34px, 11dvh, 42px);
+    font-size: 0.82rem;
   }
 
   .add-btn svg {

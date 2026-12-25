@@ -10,7 +10,7 @@
   <script src="app.js" defer></script>
 </head>
 <body>
-  <div class="app" id="app">
+  <div class="app" id="app" data-screen="home" data-quick-rows="1" data-edit-mode="false">
     <header class="topbar">
       <div class="brand">
         <svg class="brand-logo" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
@@ -45,7 +45,70 @@
       </span>
     </header>
 
-    <main class="main">
+    <!-- Écran d'accueil -->
+    <section class="home-screen" id="homeScreen" aria-label="Accueil" tabindex="-1">
+      <div class="home-main">
+        <div class="home-record-card">
+          <svg class="home-trophy" viewBox="0 0 132 112" aria-hidden="true" focusable="false">
+            <g fill="none" stroke="#f6c343" stroke-width="4.5" stroke-linecap="round">
+              <path d="M17 37 7 29M23 23l-7-9M115 37l10-8M109 23l7-9"/>
+            </g>
+            <path d="M38 18h56v26c0 18-11 31-28 33-17-2-28-15-28-33V18Z" fill="#ffc533"/>
+            <path d="M38 25H24v8c0 10 6 17 16 19M94 25h14v8c0 10-6 17-16 19"
+                  fill="none" stroke="#ffc533" stroke-width="6.5" stroke-linecap="round"/>
+            <rect x="56" y="75" width="20" height="13" fill="#f0b02e"/>
+            <rect x="44" y="87" width="44" height="8" rx="3" fill="#e8a526"/>
+            <rect x="38" y="94" width="56" height="9" rx="4" fill="#ffc533"/>
+            <path d="m66 29 4.1 8.3 9.2 1.3-6.7 6.5 1.6 9.1L66 50l-8.2 4.2 1.6-9.1-6.7-6.5 9.2-1.3L66 29Z"
+                  fill="#ffffff"/>
+          </svg>
+
+          <p class="home-record-label">Record :</p>
+          <p class="home-record-value is-empty" id="homeRecordValue">Aucun record</p>
+          <p class="home-record-hint" id="homeRecordHint">Terminez une journée pour établir un record.</p>
+        </div>
+
+        <button class="start-day-btn" id="startDayBtn" type="button">
+          <svg class="start-day-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+            <path d="M18 11.5v25l19-12.5-19-12.5Z" fill="currentColor"/>
+          </svg>
+          <span class="start-day-copy">
+            <span>Commencer</span>
+            <span>la journée</span>
+          </span>
+        </button>
+      </div>
+
+      <div class="home-illustration" aria-hidden="true">
+        <svg viewBox="0 0 360 132" focusable="false">
+          <path d="M0 116c64-12 126 2 198-4 68-6 114 4 162 0v20H0Z" fill="#dff2df"/>
+          <rect x="270" y="38" width="44" height="80" rx="4" fill="#cdeccd"/>
+          <rect x="282" y="50" width="9" height="12" rx="1.5" fill="#f4fbf4"/>
+          <rect x="298" y="50" width="9" height="12" rx="1.5" fill="#f4fbf4"/>
+          <rect x="282" y="72" width="9" height="12" rx="1.5" fill="#f4fbf4"/>
+          <rect x="298" y="72" width="9" height="12" rx="1.5" fill="#f4fbf4"/>
+          <rect x="314" y="64" width="38" height="54" rx="3" fill="#b7e3ba"/>
+          <rect x="323" y="76" width="7" height="10" rx="1" fill="#f4fbf4"/>
+          <rect x="336" y="76" width="7" height="10" rx="1" fill="#f4fbf4"/>
+          <rect x="323" y="94" width="7" height="10" rx="1" fill="#f4fbf4"/>
+          <rect x="238" y="84" width="7" height="36" rx="3" fill="#96d19a"/>
+          <circle cx="241.5" cy="74" r="21" fill="#c4ebc5"/>
+          <rect x="48" y="60" width="128" height="60" rx="4" fill="#2fae4a"/>
+          <rect x="60" y="78" width="46" height="24" rx="3" fill="#e9f8e9"/>
+          <rect x="121" y="82" width="34" height="38" rx="3" fill="#e9f8e9"/>
+          <rect x="126" y="88" width="24" height="32" rx="2" fill="#2a9d44"/>
+          <circle cx="139" cy="104" r="2" fill="#e9f8e9"/>
+          <path d="M34 59 52 22h116l18 37Z" fill="#54bd66"/>
+          <path d="M52 22h18l-6 37H34Z" fill="#eaf7ea"/>
+          <path d="M89 22h18l-2 37H83Z" fill="#eaf7ea"/>
+          <path d="M126 22h18l3 37h-19Z" fill="#eaf7ea"/>
+          <path d="M34 59h144v8a10 10 0 0 1-10 10H44a10 10 0 0 1-10-10v-8Z" fill="#39ad52"/>
+        </svg>
+      </div>
+    </section>
+
+    <!-- Écran principal : comptage du jour -->
+    <main class="main" id="dayScreen" aria-label="Recette du jour" tabindex="-1" hidden>
       <section class="ring-section" aria-label="Recette du jour">
         <div class="ring-wrap" id="ringWrap">
           <svg class="progress-ring" viewBox="0 0 240 240" aria-hidden="true" focusable="false">
@@ -56,8 +119,8 @@
           </svg>
           <div class="ring-content">
             <p class="total" id="totalDisplay">0 F</p>
-            <span class="ring-divider" aria-hidden="true"></span>
-            <p class="record-status" id="recordStatus">Encore 85 000 F</p>
+            <span class="ring-divider" id="ringDivider" aria-hidden="true" hidden></span>
+            <p class="record-status" id="recordStatus" hidden></p>
           </div>
         </div>
       </section>
@@ -106,7 +169,96 @@
           </span>
         </button>
       </section>
+
+      <button class="finish-day-btn" id="finishDayBtn" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M6 21V3.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M7 4.5h11l-2 4 2 4H7Z" fill="#ffffff" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M10.6 4.5v8M14.3 4.5v8M7 8.5h11" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        </svg>
+        <span>Terminer la journée</span>
+      </button>
     </main>
+
+    <!-- Écran Journée terminée -->
+    <section class="summary-screen" id="summaryScreen" aria-labelledby="summaryTitle" tabindex="-1" hidden>
+      <div class="summary-card">
+        <div class="summary-heading">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M6 21V3.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M7 4.5h11l-2 4 2 4H7Z" fill="#ffffff" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M10.6 4.5v8M14.3 4.5v8M7 8.5h11" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          </svg>
+          <h2 id="summaryTitle">Journée terminée !</h2>
+        </div>
+
+        <p class="summary-total" id="summaryTotal">0 F</p>
+        <p class="summary-zero-note" id="summaryZeroNote" hidden>Journée à 0 F non enregistrée.</p>
+
+        <div class="summary-divider" aria-hidden="true"></div>
+
+        <div class="summary-stats">
+          <div class="summary-stat">
+            <p class="summary-stat-label">Nombre<br>d'encaissements</p>
+            <p class="summary-stat-value" id="summaryCount">0</p>
+          </div>
+          <div class="summary-stat">
+            <p class="summary-stat-label">Montant moyen</p>
+            <p class="summary-stat-value" id="summaryAverage">0 F</p>
+          </div>
+        </div>
+
+        <div class="summary-divider" aria-hidden="true"></div>
+
+        <div class="summary-comparison">
+          <p class="summary-comparison-label">Par rapport à l'ancien record</p>
+          <p class="summary-diff" id="summaryDiff" data-trend="up">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path id="summaryDiffArrow" d="M12 19V5M6 11l6-6 6 6"/>
+            </svg>
+            <span id="summaryDiffText">0 F</span>
+          </p>
+          <p class="summary-old-record" id="summaryOldRecord"></p>
+        </div>
+      </div>
+
+      <div class="summary-actions">
+        <button class="summary-close-btn" id="closeSummaryBtn" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M6 6l12 12M18 6 6 18"/>
+          </svg>
+          <span>Fermer</span>
+        </button>
+        <button class="summary-resume-btn" id="resumeDayBtn" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M5 8v5h5"/>
+            <path d="M5.6 12.8a7 7 0 1 1 1.8 5.1"/>
+          </svg>
+          <span>Reprendre la journée</span>
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Confirmation de fin de journée -->
+  <div class="confirm-overlay" id="finishOverlay" hidden>
+    <section class="confirm-dialog" id="finishDialog" role="alertdialog" aria-modal="true"
+             aria-labelledby="finishDialogTitle" aria-describedby="finishDialogMessage" tabindex="-1">
+      <div class="confirm-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" focusable="false">
+          <path d="M6 21V3.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M7 4.5h11l-2 4 2 4H7Z" fill="#ffffff" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M10.6 4.5v8M14.3 4.5v8M7 8.5h11" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        </svg>
+      </div>
+      <h2 id="finishDialogTitle">Terminer la journée ?</h2>
+      <p class="confirm-total" id="finishDialogTotal">0 F</p>
+      <p class="confirm-message" id="finishDialogMessage">Le total sera enregistré dans l'historique des journées.</p>
+      <div class="confirm-actions">
+        <button class="confirm-cancel-btn" id="finishCancelBtn" type="button">Annuler</button>
+        <button class="confirm-submit-btn" id="finishSubmitBtn" type="button">Terminer la journée</button>
+      </div>
+    </section>
   </div>
 
   <div class="keypad-overlay" id="keypadOverlay" hidden>
