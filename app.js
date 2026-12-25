@@ -255,9 +255,11 @@
         if (!parsedTimes.valid) return null;
         savedDay.historyTimes = parsedTimes.times;
       }
-      if ('finishedAt' in rawDay) {
-        if (!Number.isFinite(rawDay.finishedAt) || rawDay.finishedAt < 0 || rawDay.finishedAt > MAX_TIMESTAMP) return null;
-        savedDay.finishedAt = rawDay.finishedAt;
+      for (const timeKey of ['startedAt', 'finishedAt']) {
+        if (timeKey in rawDay) {
+          if (!isValidTimestamp(rawDay[timeKey])) return null;
+          savedDay[timeKey] = rawDay[timeKey];
+        }
       }
 
       dayIds.add(id);
@@ -274,6 +276,7 @@
       }
 
       const { id, total, history, status } = rawDay;
+      if ('startedAt' in rawDay && !isValidTimestamp(rawDay.startedAt)) return null;
 
       if (!isValidId(id) || !Number.isSafeInteger(total) || total < 0) {
         return null;
@@ -328,6 +331,7 @@
         total,
         history: history.slice(),
         status,
+        ...(Number.isSafeInteger(rawDay.startedAt) ? { startedAt: rawDay.startedAt } : {}),
       };
 
       if (historyTimes) {
@@ -1709,6 +1713,96 @@
     }
   }
 
+  async function downloadSummaryPng() {
+    const day = state.currentDay;
+    if (!day || day.status !== 'finished') return;
+    const width = 1080;
+    const height = 1350;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      showShareMessage("Impossible de créer l'image sur cet appareil.", 'error');
+      return;
+    }
+
+    const rounded = (x, y, w, h, r, fill) => {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, r);
+      ctx.fillStyle = fill;
+      ctx.fill();
+    };
+    ctx.fillStyle = '#f4faf4';
+    ctx.fillRect(0, 0, width, height);
+    rounded(48, 48, 984, 1254, 48, '#ffffff');
+    rounded(48, 48, 984, 20, 10, '#2fac49');
+
+    // Logo boutique de l'application
+    try {
+      const logo = new Image();
+      logo.src = './icons/icon-192.png';
+      await new Promise((resolve, reject) => { logo.onload = resolve; logo.onerror = reject; });
+      ctx.drawImage(logo, 105, 112, 120, 120);
+    } catch {
+      rounded(105, 112, 120, 120, 28, '#2fac49');
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 64px Arial'; ctx.fillText('M', 139, 194);
+    }
+
+    ctx.fillStyle = '#142019';
+    ctx.font = 'bold 58px Arial';
+    ctx.fillText('Ma Recette', 255, 190);
+    if (settings.shopName) {
+      ctx.fillStyle = '#52645a'; ctx.font = 'bold 34px Arial';
+      ctx.fillText(settings.shopName.slice(0, 34), 110, 300);
+    }
+    const dateText = formatShareDate(getFinishedDayDateString(day));
+    ctx.fillStyle = '#53645a'; ctx.font = '32px Arial';
+    ctx.fillText(dateText, 110, settings.shopName ? 365 : 310);
+
+    rounded(95, 425, 890, 400, 42, '#eaf8e8');
+    ctx.fillStyle = '#287e39'; ctx.font = 'bold 36px Arial';
+    ctx.textAlign = 'center'; ctx.fillText('RECETTE TOTALE', 540, 510);
+    ctx.fillStyle = '#101712'; ctx.font = 'bold 108px Arial';
+    ctx.fillText(formatFCFA(day.total), 540, 650);
+    ctx.strokeStyle = '#b7dfb9'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(165, 700); ctx.lineTo(915, 700); ctx.stroke();
+
+    const count = day.history.length;
+    const average = getDayAverage(day);
+    ctx.fillStyle = '#53645a'; ctx.font = 'bold 30px Arial';
+    ctx.fillText("NOMBRE D'ENCAISSEMENTS", 330, 765);
+    ctx.fillText('MONTANT MOYEN', 750, 765);
+    ctx.fillStyle = '#142019'; ctx.font = 'bold 58px Arial';
+    ctx.fillText(formatNumber(count), 330, 835);
+    ctx.fillText(formatFCFA(average), 750, 835);
+
+    const saved = state.days.find((entry) => entry.id === day.id);
+    const started = day.startedAt || saved?.startedAt;
+    const ended = saved?.finishedAt;
+    ctx.fillStyle = '#53645a'; ctx.font = '30px Arial';
+    if (started || ended) {
+      ctx.fillText(`Début : ${started ? timeFormatter.format(new Date(started)) : '—'}     Fin : ${ended ? timeFormatter.format(new Date(ended)) : '—'}`, 540, 960);
+    }
+    ctx.fillStyle = '#6b7c70'; ctx.font = '26px Arial';
+    ctx.fillText('Merci pour votre confiance !', 540, 1160);
+    ctx.textAlign = 'start';
+
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        showShareMessage("La création de l'image a échoué.", 'error');
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `ma-recette-${getFinishedDayDateString(day)}.png`;
+      document.body.append(link); link.click(); link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+      showShareMessage('Image PNG enregistrée.', 'success');
+    }, 'image/png');
+  }
+
   /* ---------- Affichage de Journée terminée ---------- */
 
   function renderSummary() {
@@ -1722,6 +1816,14 @@
     summaryTotal.textContent = totalText;
     setFitVariable(summaryTotal, '--summary-total-size', totalText, 19.5, 90);
     summaryZeroNote.hidden = day.total !== 0;
+    const summaryTiming = document.getElementById('summaryTiming');
+    if (summaryTiming) {
+      const saved = state.days.find((entry) => entry.id === day.id);
+      const started = day.startedAt || saved?.startedAt;
+      const ended = saved?.finishedAt;
+      const dateText = formatShareDate(getFinishedDayDateString(day));
+      summaryTiming.textContent = `${dateText}${started ? ` · Début ${timeFormatter.format(new Date(started))}` : ''}${ended ? ` · Fin ${timeFormatter.format(new Date(ended))}` : ''}`;
+    }
 
     const count = day.history.length;
     const countText = formatNumber(count);
@@ -1953,9 +2055,9 @@
       dateLabel.textContent = dateText.charAt(0).toUpperCase() + dateText.slice(1);
       const timeLabel = document.createElement('span');
       timeLabel.className = 'all-days-time';
-      timeLabel.textContent = Number.isFinite(day.finishedAt)
-        ? timeFormatter.format(new Date(day.finishedAt))
-        : 'Journée terminée';
+      const startText = Number.isFinite(day.startedAt) ? timeFormatter.format(new Date(day.startedAt)) : null;
+      const endText = Number.isFinite(day.finishedAt) ? timeFormatter.format(new Date(day.finishedAt)) : null;
+      timeLabel.textContent = startText && endText ? `${startText} – ${endText}` : (endText || 'Journée terminée');
       info.append(dateLabel, timeLabel);
       const amount = document.createElement('strong');
       amount.className = 'all-days-amount';
@@ -2155,6 +2257,7 @@
       total: 0,
       history: [],
       status: 'active',
+      startedAt: Date.now(),
     };
 
     statsOpen = false;
@@ -2263,6 +2366,7 @@
         total: day.total,
         history: day.history.slice(),
         ...(Array.isArray(day.historyTimes) ? { historyTimes: day.historyTimes.slice() } : {}),
+        ...(Number.isSafeInteger(day.startedAt) ? { startedAt: day.startedAt } : {}),
         finishedAt: Date.now(),
       });
     }
@@ -2862,6 +2966,8 @@
     }
   });
   shareDayBtn.addEventListener('click', shareSummary);
+  const downloadPngBtn = document.getElementById('downloadPngBtn');
+  if (downloadPngBtn) downloadPngBtn.addEventListener('click', downloadSummaryPng);
   closeSummaryBtn.addEventListener('click', closeSummary);
   resumeDayBtn.addEventListener('click', resumeCurrentDay);
 
