@@ -11,6 +11,7 @@
   const BACKUP_FORMAT = 'ma-recette-sauvegarde';
   const BACKUP_VERSION = 1;
   const MAX_BACKUP_FILE_BYTES = 5 * 1024 * 1024;
+  const MAX_TIMESTAMP = 8640000000000000;
 
   const numberFormatter = new Intl.NumberFormat('fr-FR');
   const shareDateFormatter = new Intl.DateTimeFormat('fr-FR', {
@@ -18,6 +19,11 @@
     day: 'numeric',
     month: 'long',
     year: 'numeric',
+  });
+  const timeFormatter = new Intl.DateTimeFormat('fr-FR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
   });
 
   const formatNumber = (value) => numberFormatter.format(value);
@@ -79,8 +85,39 @@
   }
 
   const isValidAmount = (value) => Number.isSafeInteger(value) && value > 0;
+  const isValidTimestamp = (value) =>
+    Number.isSafeInteger(value) && value >= 0 && value <= MAX_TIMESTAMP;
   const isValidId = (value) =>
     typeof value === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(value);
+
+  /**
+   * Valide les heures d'ajout optionnelles : un tableau de même longueur que
+   * l'historique, avec un horodatage (ms) ou null pour une heure inconnue.
+   */
+  function parseHistoryTimes(value, historyLength) {
+    if (!Array.isArray(value) || value.length !== historyLength) {
+      return { valid: false, times: null };
+    }
+
+    let hasTime = false;
+    const times = [];
+
+    for (const timestamp of value) {
+      if (timestamp === null) {
+        times.push(null);
+        continue;
+      }
+
+      if (!isValidTimestamp(timestamp)) {
+        return { valid: false, times: null };
+      }
+
+      hasTime = true;
+      times.push(timestamp);
+    }
+
+    return { valid: true, times: hasTime ? times : null };
+  }
 
   function isValidDateString(value) {
     if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
@@ -220,6 +257,21 @@
         return null;
       }
 
+      let historyTimes = null;
+
+      if ('historyTimes' in rawDay) {
+        const parsedTimes = parseHistoryTimes(
+          rawDay.historyTimes,
+          history.length
+        );
+
+        if (!parsedTimes.valid) {
+          return null;
+        }
+
+        historyTimes = parsedTimes.times;
+      }
+
       if (status !== 'active' && status !== 'finished') {
         return null;
       }
@@ -245,6 +297,10 @@
         history: history.slice(),
         status,
       };
+
+      if (historyTimes) {
+        currentDay.historyTimes = historyTimes;
+      }
     }
 
     return {
@@ -448,6 +504,7 @@
   const undoBtn = document.getElementById('undoBtn');
   const undoAmount = document.getElementById('undoAmount');
   const openKeypadBtn = document.getElementById('openKeypadBtn');
+  const openHistoryBtn = document.getElementById('openHistoryBtn');
   const finishDayBtn = document.getElementById('finishDayBtn');
 
   const quickTitle = document.getElementById('quickTitle');
@@ -481,6 +538,32 @@
   const finishCancelBtn = document.getElementById('finishCancelBtn');
   const finishSubmitBtn = document.getElementById('finishSubmitBtn');
 
+  // Historique du jour et confirmation de modification/suppression
+  const historyOverlay = document.getElementById('historyOverlay');
+  const historyDialog = document.getElementById('historyDialog');
+  const historySummary = document.getElementById('historySummary');
+  const closeHistoryBtn = document.getElementById('closeHistoryBtn');
+  const historyList = document.getElementById('historyList');
+  const historyEmpty = document.getElementById('historyEmpty');
+  const historyConfirmOverlay = document.getElementById(
+    'historyConfirmOverlay'
+  );
+  const historyConfirmDialog = document.getElementById('historyConfirmDialog');
+  const historyConfirmTitle = document.getElementById('historyConfirmTitle');
+  const historyConfirmAmount = document.getElementById('historyConfirmAmount');
+  const historyConfirmMessage = document.getElementById(
+    'historyConfirmMessage'
+  );
+  const historyEditField = document.getElementById('historyEditField');
+  const historyEditInput = document.getElementById('historyEditInput');
+  const historyEditError = document.getElementById('historyEditError');
+  const historyConfirmCancelBtn = document.getElementById(
+    'historyConfirmCancelBtn'
+  );
+  const historyConfirmSubmitBtn = document.getElementById(
+    'historyConfirmSubmitBtn'
+  );
+
   // Confirmation de restauration
   const restoreOverlay = document.getElementById('restoreOverlay');
   const restoreDialog = document.getElementById('restoreDialog');
@@ -510,6 +593,12 @@
   let lastFocusedBeforeKeypad = null;
   let finishConfirmOpen = false;
   let lastFocusedBeforeFinish = null;
+  let historyOpen = false;
+  let historyConfirmOpen = false;
+  let historyConfirmMode = null;
+  let historyConfirmIndex = -1;
+  let lastFocusedBeforeHistory = null;
+  let lastFocusedBeforeHistoryConfirm = null;
   let restoreConfirmOpen = false;
   let lastFocusedBeforeRestore = null;
   let pendingRestoreState = null;
@@ -629,7 +718,13 @@
   }
 
   function openRestoreConfirm(restored, fileName) {
-    if (keypadOpen || finishConfirmOpen || restoreConfirmOpen) {
+    if (
+      keypadOpen ||
+      finishConfirmOpen ||
+      historyOpen ||
+      historyConfirmOpen ||
+      restoreConfirmOpen
+    ) {
       return;
     }
 
@@ -850,6 +945,361 @@
       undoBtn.setAttribute('aria-label', 'Annuler (aucun ajout à annuler)');
       delete undoBtn.dataset.amountSize;
     }
+  }
+
+  /* ---------- Historique des encaissements du jour ---------- */
+
+  function formatHistoryTime(timestamp) {
+    return timeFormatter.format(new Date(timestamp));
+  }
+
+  function getHistoryEntryTime(day, index) {
+    if (!Array.isArray(day.historyTimes)) {
+      return null;
+    }
+
+    const timestamp = day.historyTimes[index];
+    return isValidTimestamp(timestamp) ? timestamp : null;
+  }
+
+  function renderHistory() {
+    const day = activeDay();
+    const history = day ? day.history : [];
+    const count = history.length;
+    const totalText = formatFCFA(day ? day.total : 0);
+
+    historySummary.textContent = `${formatNumber(count)} encaissement${
+      count > 1 ? 's' : ''
+    } · ${totalText}`;
+
+    if (count === 0) {
+      historyList.replaceChildren();
+      historyList.hidden = true;
+      historyEmpty.hidden = false;
+      return;
+    }
+
+    historyList.hidden = false;
+    historyEmpty.hidden = true;
+
+    const fragment = document.createDocumentFragment();
+
+    // Du plus récent (dernier de l'historique) au plus ancien.
+    for (let index = history.length - 1; index >= 0; index -= 1) {
+      const amount = history[index];
+      const amountText = formatFCFA(amount);
+      const item = document.createElement('li');
+      item.className = 'history-item';
+      item.dataset.historyIndex = String(index);
+
+      const info = document.createElement('div');
+      info.className = 'history-info';
+
+      const amountElement = document.createElement('p');
+      amountElement.className = 'history-amount';
+      amountElement.textContent = amountText;
+      info.append(amountElement);
+
+      const timestamp = getHistoryEntryTime(day, index);
+
+      if (timestamp !== null) {
+        const timeElement = document.createElement('time');
+        timeElement.className = 'history-time';
+        timeElement.dateTime = new Date(timestamp).toISOString();
+        timeElement.textContent = formatHistoryTime(timestamp);
+        info.append(timeElement);
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'history-actions';
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'history-icon-btn history-edit-btn';
+      editBtn.dataset.historyIndex = String(index);
+      editBtn.title = 'Modifier';
+      editBtn.setAttribute(
+        'aria-label',
+        `Modifier l'encaissement de ${amountText}`
+      );
+      editBtn.innerHTML =
+        '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h4.2L19.4 8.8a1.7 1.7 0 0 0 0-2.4l-1.8-1.8a1.7 1.7 0 0 0-2.4 0L4 15.8V20Z"/><path d="m13.8 6.2 4 4"/></svg>';
+
+      const deleteBtn = document.createElement('button');
+      deleteBtn.type = 'button';
+      deleteBtn.className = 'history-icon-btn history-delete-btn';
+      deleteBtn.dataset.historyIndex = String(index);
+      deleteBtn.title = 'Supprimer';
+      deleteBtn.setAttribute(
+        'aria-label',
+        `Supprimer l'encaissement de ${amountText}`
+      );
+      deleteBtn.innerHTML =
+        '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></svg>';
+
+      actions.append(editBtn, deleteBtn);
+      item.append(info, actions);
+      fragment.append(item);
+    }
+
+    historyList.replaceChildren(fragment);
+  }
+
+  function openHistory() {
+    if (
+      !activeDay() ||
+      historyOpen ||
+      historyConfirmOpen ||
+      keypadOpen ||
+      finishConfirmOpen ||
+      restoreConfirmOpen
+    ) {
+      return;
+    }
+
+    historyOpen = true;
+    lastFocusedBeforeHistory =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : openHistoryBtn;
+
+    renderHistory();
+    historyOverlay.hidden = false;
+    document.body.classList.add('is-modal-open');
+    app.setAttribute('inert', '');
+
+    window.requestAnimationFrame(() => {
+      closeHistoryBtn.focus({ preventScroll: true });
+    });
+    announce('Historique du jour ouvert.');
+  }
+
+  function closeHistory() {
+    if (!historyOpen || historyConfirmOpen) {
+      return;
+    }
+
+    historyOpen = false;
+    historyOverlay.hidden = true;
+    document.body.classList.remove('is-modal-open');
+    app.removeAttribute('inert');
+
+    let focusTarget = lastFocusedBeforeHistory;
+    lastFocusedBeforeHistory = null;
+
+    if (!canReceiveFocus(focusTarget)) {
+      focusTarget = openHistoryBtn;
+    }
+
+    if (canReceiveFocus(focusTarget)) {
+      focusTarget.focus({ preventScroll: true });
+    }
+
+    announce('Historique fermé.');
+  }
+
+  function clearHistoryEditError() {
+    historyEditError.textContent = '';
+    historyEditError.hidden = true;
+    historyEditInput.removeAttribute('aria-invalid');
+  }
+
+  function showHistoryEditError(message) {
+    historyEditError.textContent = message;
+    historyEditError.hidden = false;
+    historyEditInput.setAttribute('aria-invalid', 'true');
+  }
+
+  function openHistoryConfirm(mode, index) {
+    if (!historyOpen || historyConfirmOpen) {
+      return;
+    }
+
+    const day = activeDay();
+
+    if (
+      !day ||
+      (mode !== 'edit' && mode !== 'delete') ||
+      !Number.isInteger(index) ||
+      index < 0 ||
+      index >= day.history.length
+    ) {
+      return;
+    }
+
+    const amountText = formatFCFA(day.history[index]);
+    const isEdit = mode === 'edit';
+
+    historyConfirmOpen = true;
+    historyConfirmMode = mode;
+    historyConfirmIndex = index;
+    lastFocusedBeforeHistoryConfirm =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : closeHistoryBtn;
+
+    historyConfirmDialog.dataset.mode = mode;
+    historyConfirmTitle.textContent = isEdit
+      ? 'Modifier cet encaissement ?'
+      : 'Supprimer cet encaissement ?';
+    historyConfirmAmount.textContent = amountText;
+    setFitVariable(
+      historyConfirmAmount,
+      '--confirm-total-size',
+      amountText,
+      12,
+      82
+    );
+    historyConfirmMessage.textContent = isEdit
+      ? 'Saisissez le nouveau montant. Le total de la journée sera mis à jour.'
+      : 'Ce montant sera retiré du total de la journée.';
+    historyEditField.hidden = !isEdit;
+    clearHistoryEditError();
+    historyConfirmSubmitBtn.textContent = isEdit ? 'Enregistrer' : 'Supprimer';
+
+    if (isEdit) {
+      historyEditInput.value = String(day.history[index]);
+    }
+
+    historyDialog.setAttribute('inert', '');
+    historyConfirmOverlay.hidden = false;
+    document.body.classList.add('is-modal-open');
+
+    window.requestAnimationFrame(() => {
+      if (isEdit) {
+        historyEditInput.focus({ preventScroll: true });
+        historyEditInput.select();
+      } else {
+        historyConfirmCancelBtn.focus({ preventScroll: true });
+      }
+    });
+  }
+
+  function closeHistoryConfirm({ restoreFocus = true } = {}) {
+    if (!historyConfirmOpen) {
+      return;
+    }
+
+    historyConfirmOpen = false;
+    historyConfirmMode = null;
+    historyConfirmIndex = -1;
+    historyConfirmOverlay.hidden = true;
+    delete historyConfirmDialog.dataset.mode;
+    historyEditField.hidden = true;
+    clearHistoryEditError();
+    historyDialog.removeAttribute('inert');
+
+    let focusTarget = lastFocusedBeforeHistoryConfirm;
+    lastFocusedBeforeHistoryConfirm = null;
+
+    if (!restoreFocus) {
+      return;
+    }
+
+    if (!canReceiveFocus(focusTarget)) {
+      focusTarget = closeHistoryBtn;
+    }
+
+    if (canReceiveFocus(focusTarget)) {
+      focusTarget.focus({ preventScroll: true });
+    }
+  }
+
+  function focusHistoryRow(index) {
+    if (index >= 0) {
+      const button = historyList.querySelector(
+        `.history-edit-btn[data-history-index="${index}"]`
+      );
+
+      if (canReceiveFocus(button)) {
+        button.focus({ preventScroll: true });
+        return;
+      }
+    }
+
+    if (canReceiveFocus(closeHistoryBtn)) {
+      closeHistoryBtn.focus({ preventScroll: true });
+    }
+  }
+
+  function submitHistoryConfirm() {
+    if (!historyConfirmOpen) {
+      return;
+    }
+
+    const day = activeDay();
+
+    if (!day || historyConfirmIndex < 0 || historyConfirmIndex >= day.history.length) {
+      closeHistoryConfirm();
+      return;
+    }
+
+    const index = historyConfirmIndex;
+
+    if (historyConfirmMode === 'edit') {
+      const raw = historyEditInput.value;
+      let value = null;
+      let error = '';
+
+      if (!/^\d+$/.test(raw) || /^0+$/.test(raw)) {
+        error = 'Le montant doit être supérieur à 0.';
+      } else {
+        value = Number(raw);
+
+        if (!isValidAmount(value)) {
+          error = 'Montant invalide.';
+        } else if (
+          !Number.isSafeInteger(day.total - day.history[index] + value)
+        ) {
+          error = 'Montant trop élevé.';
+        }
+      }
+
+      if (error) {
+        showHistoryEditError(error);
+        historyEditInput.focus({ preventScroll: true });
+        announce(error);
+        return;
+      }
+
+      const oldAmount = day.history[index];
+      const oldTotal = day.total;
+
+      closeHistoryConfirm({ restoreFocus: false });
+      day.history[index] = value;
+      day.total = oldTotal - oldAmount + value;
+      persistState();
+      renderAll();
+      renderHistory();
+      focusHistoryRow(index);
+      announce(
+        `Montant modifié : ${formatFCFA(oldAmount)} remplacé par ${formatFCFA(
+          value
+        )}. ${describeTotal(day.total)}`
+      );
+      return;
+    }
+
+    const removedAmount = day.history[index];
+
+    closeHistoryConfirm({ restoreFocus: false });
+    day.history.splice(index, 1);
+
+    if (Array.isArray(day.historyTimes)) {
+      day.historyTimes.splice(index, 1);
+      normalizeHistoryTimes(day);
+    }
+
+    day.total -= removedAmount;
+    persistState();
+    renderAll();
+    renderHistory();
+    focusHistoryRow(Math.min(index, day.history.length - 1));
+    announce(
+      `Encaissement de ${formatFCFA(removedAmount)} supprimé. ${describeTotal(
+        day.total
+      )}`
+    );
   }
 
   /* ---------- Partage de la journée terminée ---------- */
@@ -1238,6 +1688,26 @@
 
   /* ---------- Ajouts et annulation ---------- */
 
+  /** Supprime le champ d'heures s'il ne contient plus aucune heure connue. */
+  function normalizeHistoryTimes(day) {
+    if (
+      !Array.isArray(day.historyTimes) ||
+      !day.historyTimes.some((timestamp) => typeof timestamp === 'number')
+    ) {
+      delete day.historyTimes;
+    }
+  }
+
+  /** Ajoute un encaissement en conservant les heures des anciens ajouts. */
+  function appendHistoryEntry(day, amount, timestamp = Date.now()) {
+    if (!Array.isArray(day.historyTimes)) {
+      day.historyTimes = new Array(day.history.length).fill(null);
+    }
+
+    day.history.push(amount);
+    day.historyTimes.push(timestamp);
+  }
+
   function addAmount(amount) {
     const day = activeDay();
 
@@ -1246,7 +1716,7 @@
     }
 
     day.total += amount;
-    day.history.push(amount);
+    appendHistoryEntry(day, amount);
     persistState();
     renderMain();
     announce(`${formatFCFA(amount)} ajoutés. ${describeTotal(day.total)}`);
@@ -1260,6 +1730,12 @@
     }
 
     const removedAmount = day.history.pop();
+
+    if (Array.isArray(day.historyTimes)) {
+      day.historyTimes.pop();
+      normalizeHistoryTimes(day);
+    }
+
     day.total = Math.max(0, day.total - removedAmount);
     persistState();
     renderMain();
@@ -1295,7 +1771,14 @@
   function openFinishConfirm() {
     const day = activeDay();
 
-    if (!day || keypadOpen || finishConfirmOpen) {
+    if (
+      !day ||
+      keypadOpen ||
+      finishConfirmOpen ||
+      historyOpen ||
+      historyConfirmOpen ||
+      restoreConfirmOpen
+    ) {
       return;
     }
 
@@ -1750,7 +2233,13 @@
   }
 
   function openKeypad(context = 'total') {
-    if (keypadOpen || finishConfirmOpen) {
+    if (
+      keypadOpen ||
+      finishConfirmOpen ||
+      historyOpen ||
+      historyConfirmOpen ||
+      restoreConfirmOpen
+    ) {
       return;
     }
 
@@ -1893,7 +2382,13 @@
   closeStatsBtn.addEventListener('click', closeStats);
   backupBtn.addEventListener('click', downloadBackup);
   restoreBtn.addEventListener('click', () => {
-    if (keypadOpen || finishConfirmOpen || restoreConfirmOpen) {
+    if (
+      keypadOpen ||
+      finishConfirmOpen ||
+      historyOpen ||
+      historyConfirmOpen ||
+      restoreConfirmOpen
+    ) {
       return;
     }
 
@@ -1906,6 +2401,57 @@
   finishDayBtn.addEventListener('click', openFinishConfirm);
   finishCancelBtn.addEventListener('click', () => closeFinishConfirm());
   finishSubmitBtn.addEventListener('click', confirmFinishDay);
+  openHistoryBtn.addEventListener('click', openHistory);
+  closeHistoryBtn.addEventListener('click', closeHistory);
+  historyConfirmCancelBtn.addEventListener('click', () =>
+    closeHistoryConfirm()
+  );
+  historyConfirmSubmitBtn.addEventListener('click', submitHistoryConfirm);
+  historyEditInput.addEventListener('input', () => {
+    const digits = historyEditInput.value
+      .replace(/\D/g, '')
+      .slice(0, MAX_ENTRY_DIGITS);
+
+    if (historyEditInput.value !== digits) {
+      historyEditInput.value = digits;
+    }
+
+    if (!historyEditError.hidden) {
+      clearHistoryEditError();
+    }
+  });
+  historyEditInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      submitHistoryConfirm();
+    }
+  });
+  historyList.addEventListener('click', (event) => {
+    if (!(event.target instanceof Element)) {
+      return;
+    }
+
+    const editBtn = event.target.closest('.history-edit-btn');
+    if (editBtn) {
+      openHistoryConfirm('edit', Number(editBtn.dataset.historyIndex));
+      return;
+    }
+
+    const deleteBtn = event.target.closest('.history-delete-btn');
+    if (deleteBtn) {
+      openHistoryConfirm('delete', Number(deleteBtn.dataset.historyIndex));
+    }
+  });
+  historyOverlay.addEventListener('click', (event) => {
+    if (event.target === historyOverlay) {
+      closeHistory();
+    }
+  });
+  historyConfirmOverlay.addEventListener('click', (event) => {
+    if (event.target === historyConfirmOverlay) {
+      closeHistoryConfirm();
+    }
+  });
   shareDayBtn.addEventListener('click', shareSummary);
   closeSummaryBtn.addEventListener('click', closeSummary);
   resumeDayBtn.addEventListener('click', resumeCurrentDay);
@@ -1971,6 +2517,32 @@
   });
 
   document.addEventListener('keydown', (event) => {
+    if (historyConfirmOpen) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeHistoryConfirm();
+        return;
+      }
+
+      if (event.key === 'Tab') {
+        trapFocusWithin(historyConfirmDialog, event);
+      }
+      return;
+    }
+
+    if (historyOpen) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeHistory();
+        return;
+      }
+
+      if (event.key === 'Tab') {
+        trapFocusWithin(historyDialog, event);
+      }
+      return;
+    }
+
     if (restoreConfirmOpen) {
       if (event.key === 'Escape') {
         event.preventDefault();

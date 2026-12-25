@@ -833,7 +833,17 @@ button:focus-visible {
   box-shadow: none;
 }
 
-/* ---------- Fin de journée (bouton discret) ---------- */
+/* ---------- Fin de journée et historique (boutons discrets) ---------- */
+
+.main-footer {
+  flex: none;
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 2.4vw, 12px);
+}
 
 .finish-day-btn {
   flex: none;
@@ -864,6 +874,14 @@ button:focus-visible {
   flex: none;
   width: clamp(16px, 4.8vw, 20px);
   height: auto;
+}
+
+.history-day-btn svg path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 /* ---------- Écran Journée terminée ---------- */
@@ -1300,6 +1318,226 @@ button:focus-visible {
   white-space: nowrap;
 }
 
+/* ---------- Historique des encaissements du jour ---------- */
+
+.history-overlay[hidden] {
+  display: none;
+}
+
+.history-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 105;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(14px, env(safe-area-inset-top, 0px)) 14px
+    max(14px, env(safe-area-inset-bottom, 0px));
+  background: rgba(9, 22, 13, 0.48);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  overscroll-behavior: contain;
+  animation: overlay-in 0.2s ease-out both;
+}
+
+.history-dialog {
+  width: 100%;
+  max-width: 420px;
+  max-height: min(86dvh, 720px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: clamp(22px, 7vw, 30px);
+  background: var(--surface);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.24);
+  outline: none;
+  animation: confirm-in 0.24s cubic-bezier(0.2, 0.8, 0.25, 1) both;
+}
+
+.history-header {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: clamp(14px, 4.6vw, 20px) clamp(14px, 4.6vw, 20px)
+    clamp(10px, 3vw, 14px);
+  border-bottom: 1.5px solid #e4ede6;
+  text-align: left;
+}
+
+.history-header h2 {
+  margin: 0;
+  color: #0d120f;
+  font-size: clamp(1.08rem, 4.8vw, 1.32rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.18;
+}
+
+.history-summary {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: clamp(0.78rem, 3.2vw, 0.9rem);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.history-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: clamp(10px, 3vw, 14px);
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(7px, 2vw, 10px);
+}
+
+.history-item {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: clamp(8px, 2.4vw, 11px) clamp(9px, 2.8vw, 13px);
+  border: 1.5px solid #e2ece5;
+  border-radius: 14px;
+  background: #f8fbf8;
+}
+
+.history-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.history-amount {
+  margin: 0;
+  color: #0b100d;
+  font-size: clamp(0.92rem, 4vw, 1.08rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.history-time {
+  color: var(--muted);
+  font-size: clamp(0.72rem, 3vw, 0.82rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.history-actions {
+  flex: none;
+  display: flex;
+  gap: 6px;
+}
+
+.history-icon-btn {
+  display: grid;
+  place-items: center;
+  width: clamp(36px, 10vw, 40px);
+  height: clamp(36px, 10vw, 40px);
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    transform 0.08s ease;
+}
+
+.history-edit-btn {
+  background: #e9f5ea;
+  color: #238d3b;
+}
+
+.history-delete-btn {
+  background: #fdeeea;
+  color: #b23b2b;
+}
+
+.history-icon-btn svg {
+  width: clamp(18px, 4.8vw, 21px);
+  height: auto;
+}
+
+.history-icon-btn svg path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.history-empty {
+  margin: 0;
+  padding: clamp(22px, 7vw, 36px) clamp(16px, 5vw, 24px);
+  color: var(--muted);
+  font-size: clamp(0.84rem, 3.5vw, 0.96rem);
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.history-edit-field {
+  margin-top: clamp(10px, 3cqw, 14px);
+  text-align: left;
+}
+
+.history-edit-label {
+  display: block;
+  color: #2c4635;
+  font-size: clamp(0.76rem, 3.2cqw, 0.86rem);
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.history-edit-input {
+  width: 100%;
+  height: clamp(44px, 6.4dvh, 50px);
+  margin-top: 5px;
+  padding: 0 12px;
+  border: 2px solid #cfe1d2;
+  border-radius: 14px;
+  background: #f8fbf8;
+  color: #0b100d;
+  font: inherit;
+  font-size: clamp(1.05rem, 4.4cqw, 1.25rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  text-align: center;
+  outline: none;
+}
+
+.history-edit-input:focus {
+  border-color: #2fac49;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(47, 172, 73, 0.18);
+}
+
+.history-edit-input[aria-invalid="true"] {
+  border-color: #d16a5b;
+  background: #fdf4f2;
+}
+
+.history-edit-error {
+  margin: 5px 0 0;
+  color: #b23b2b;
+  font-size: clamp(0.74rem, 3.1cqw, 0.84rem);
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+}
+
 /* ---------- Confirmation de fin de journée ---------- */
 
 .confirm-overlay[hidden] {
@@ -1363,6 +1601,15 @@ button:focus-visible {
 .confirm-icon svg {
   width: 56%;
   height: auto;
+}
+
+.history-confirm-icon-delete,
+.confirm-dialog[data-mode="delete"] .history-confirm-icon-edit {
+  display: none;
+}
+
+.confirm-dialog[data-mode="delete"] .history-confirm-icon-delete {
+  display: block;
 }
 
 .confirm-dialog h2 {
@@ -1753,6 +2000,14 @@ button:focus-visible {
   .close-btn:hover {
     background: #e6ece8;
   }
+
+  .history-edit-btn:hover {
+    background: #d9eedb;
+  }
+
+  .history-delete-btn:hover {
+    background: #fadcd5;
+  }
 }
 
 .quick-btn:not(.quick-btn--static):active {
@@ -1851,6 +2106,10 @@ button:focus-visible {
 
 .close-btn:active {
   background: #e1e8e3;
+  transform: scale(0.94);
+}
+
+.history-icon-btn:active {
   transform: scale(0.94);
 }
 
@@ -1982,10 +2241,14 @@ button:focus-visible {
     height: 52px;
   }
 
+  .main-footer {
+    gap: 6px;
+  }
+
   .finish-day-btn {
     min-height: 32px;
-    padding: 0 14px;
-    font-size: 0.76rem;
+    padding: 0 12px;
+    font-size: 0.74rem;
   }
 
   .app[data-quick-rows="3"] .finish-day-btn {
@@ -2060,6 +2323,47 @@ button:focus-visible {
 
   .confirm-dialog {
     padding: 15px 18px 14px;
+  }
+
+  .history-overlay {
+    padding: 8px 12px;
+  }
+
+  .history-dialog {
+    max-height: calc(100dvh - 16px);
+    border-radius: 20px;
+  }
+
+  .history-header {
+    padding: 10px 14px 8px;
+  }
+
+  .history-header h2 {
+    font-size: 1.02rem;
+  }
+
+  .history-list {
+    padding: 8px 12px;
+    gap: 6px;
+  }
+
+  .history-item {
+    padding: 6px 8px;
+    border-radius: 12px;
+  }
+
+  .history-icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .history-edit-field {
+    margin-top: 8px;
+  }
+
+  .history-edit-input {
+    height: 40px;
+    margin-top: 3px;
   }
 
   .confirm-icon {
@@ -2301,10 +2605,13 @@ button:focus-visible {
     height: 42px;
   }
 
-  .finish-day-btn {
+  .main-footer {
     grid-column: 2;
     grid-row: 3;
-    justify-self: center;
+    gap: 8px;
+  }
+
+  .finish-day-btn {
     height: clamp(28px, 9dvh, 36px);
     min-height: 0;
     padding: 0 14px;
@@ -2474,6 +2781,73 @@ button:focus-visible {
   .summary-resume-btn svg,
   .summary-share-btn svg {
     width: clamp(17px, 5dvh, 21px);
+  }
+
+  /* Historique compact en paysage. */
+  .history-overlay {
+    padding: 8px 14px;
+  }
+
+  .history-dialog {
+    max-width: 460px;
+    max-height: calc(100dvh - 16px);
+    border-radius: 22px;
+  }
+
+  .history-header {
+    padding: 9px 14px 7px;
+  }
+
+  .history-header h2 {
+    font-size: 1rem;
+  }
+
+  .history-summary {
+    margin-top: 1px;
+    font-size: 0.74rem;
+  }
+
+  .history-list {
+    padding: 7px 12px;
+    gap: 5px;
+  }
+
+  .history-item {
+    padding: 5px 9px;
+    border-radius: 11px;
+  }
+
+  .history-amount {
+    font-size: 0.86rem;
+  }
+
+  .history-time {
+    font-size: 0.68rem;
+  }
+
+  .history-icon-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+  }
+
+  .history-edit-field {
+    margin-top: 6px;
+  }
+
+  .history-edit-label {
+    font-size: 0.72rem;
+  }
+
+  .history-edit-input {
+    height: 34px;
+    margin-top: 2px;
+    font-size: 1rem;
+  }
+
+  .history-edit-error {
+    margin-top: 3px;
+    font-size: 0.68rem;
   }
 
   /* Confirmation compacte en paysage. */
