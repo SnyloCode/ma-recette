@@ -125,20 +125,6 @@ button:focus-visible {
   white-space: nowrap;
 }
 
-.header-gear {
-  flex: none;
-  display: block;
-  width: clamp(26px, 7.2vw, 32px);
-  margin-right: clamp(0px, 1vw, 4px);
-  color: #676e69;
-}
-
-.header-gear svg {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
 .main {
   flex: 1 1 auto;
   min-height: 0;

@@ -1369,4 +1369,20 @@
   // Premier affichage : accueil, journée en cours ou journée terminée.
   renderQuickMode();
   renderAll();
+
+  /* ---------- PWA : service worker ---------- */
+
+  // Les mises à jour du service worker ne touchent jamais aux données de localStorage.
+  if (
+    'serviceWorker' in navigator &&
+    /^https?:$/.test(window.location.protocol)
+  ) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker
+        .register('./sw.js', { updateViaCache: 'none' })
+        .catch(() => {
+          // Service worker indisponible : l'application reste pleinement fonctionnelle.
+        });
+    });
+  }
 })();
