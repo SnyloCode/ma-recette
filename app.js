@@ -255,11 +255,9 @@
         if (!parsedTimes.valid) return null;
         savedDay.historyTimes = parsedTimes.times;
       }
-      for (const timeKey of ['startedAt', 'finishedAt']) {
-        if (timeKey in rawDay) {
-          if (!isValidTimestamp(rawDay[timeKey])) return null;
-          savedDay[timeKey] = rawDay[timeKey];
-        }
+      if ('finishedAt' in rawDay) {
+        if (!Number.isFinite(rawDay.finishedAt) || rawDay.finishedAt < 0 || rawDay.finishedAt > MAX_TIMESTAMP) return null;
+        savedDay.finishedAt = rawDay.finishedAt;
       }
 
       dayIds.add(id);
@@ -276,7 +274,6 @@
       }
 
       const { id, total, history, status } = rawDay;
-      if ('startedAt' in rawDay && !isValidTimestamp(rawDay.startedAt)) return null;
 
       if (!isValidId(id) || !Number.isSafeInteger(total) || total < 0) {
         return null;
@@ -331,7 +328,6 @@
         total,
         history: history.slice(),
         status,
-        ...(Number.isSafeInteger(rawDay.startedAt) ? { startedAt: rawDay.startedAt } : {}),
       };
 
       if (historyTimes) {
@@ -1667,140 +1663,145 @@
     return copied;
   }
 
-  async function shareSummary() {
-    const day = state.currentDay;
-
-    if (!day || day.status !== 'finished' || shareInProgress) {
-      return;
-    }
-
-    shareInProgress = true;
-    clearShareMessage();
-
-    const text = buildShareText(day);
-    const dateText = formatShareDate(getFinishedDayDateString(day));
-    const title = `Ma Recette — ${dateText}`;
-
-    try {
-      if (typeof navigator.share === 'function') {
-        try {
-          await navigator.share({ title, text });
-          announce('Journée partagée.');
-          return;
-        } catch (error) {
-          if (error && error.name === 'AbortError') {
-            announce('Partage annulé.');
-            return;
-          }
-          // Partage refusé ou indisponible : on copie le texte à la place.
-        }
-      }
-
-      const copied = await copyShareText(text);
-
-      if (copied) {
-        showShareMessage('Texte copié dans le presse-papiers.', 'success');
-        announce('Texte de la journée copié.');
-      } else {
-        showShareMessage(
-          'Impossible de copier le texte sur cet appareil.',
-          'error'
-        );
-        announce('Impossible de copier le texte.');
-      }
-    } finally {
-      shareInProgress = false;
-    }
-  }
-
-  async function downloadSummaryPng() {
-    const day = state.currentDay;
-    if (!day || day.status !== 'finished') return;
-    const width = 1080;
-    const height = 1350;
+  async function createSummaryPngBlob(day) {
     const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
+    canvas.width = 1080;
+    canvas.height = 1350;
     const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      showShareMessage("Impossible de créer l'image sur cet appareil.", 'error');
-      return;
-    }
+    if (!ctx) throw new Error("Impossible de créer l'image sur cet appareil.");
 
-    const rounded = (x, y, w, h, r, fill) => {
+    const rounded = (x, y, w, h, radius, color) => {
       ctx.beginPath();
-      ctx.roundRect(x, y, w, h, r);
-      ctx.fillStyle = fill;
+      ctx.roundRect(x, y, w, h, radius);
+      ctx.fillStyle = color;
       ctx.fill();
     };
     ctx.fillStyle = '#f4faf4';
-    ctx.fillRect(0, 0, width, height);
+    ctx.fillRect(0, 0, 1080, 1350);
     rounded(48, 48, 984, 1254, 48, '#ffffff');
     rounded(48, 48, 984, 20, 10, '#2fac49');
 
-    // Logo boutique de l'application
     try {
       const logo = new Image();
       logo.src = './icons/icon-192.png';
-      await new Promise((resolve, reject) => { logo.onload = resolve; logo.onerror = reject; });
+      await new Promise((resolve, reject) => {
+        logo.onload = resolve;
+        logo.onerror = reject;
+      });
       ctx.drawImage(logo, 105, 112, 120, 120);
     } catch {
       rounded(105, 112, 120, 120, 28, '#2fac49');
-      ctx.fillStyle = '#fff'; ctx.font = 'bold 64px Arial'; ctx.fillText('M', 139, 194);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 64px Arial';
+      ctx.fillText('M', 139, 194);
     }
 
     ctx.fillStyle = '#142019';
     ctx.font = 'bold 58px Arial';
     ctx.fillText('Ma Recette', 255, 190);
     if (settings.shopName) {
-      ctx.fillStyle = '#52645a'; ctx.font = 'bold 34px Arial';
+      ctx.fillStyle = '#52645a';
+      ctx.font = 'bold 34px Arial';
       ctx.fillText(settings.shopName.slice(0, 34), 110, 300);
     }
-    const dateText = formatShareDate(getFinishedDayDateString(day));
-    ctx.fillStyle = '#53645a'; ctx.font = '32px Arial';
-    ctx.fillText(dateText, 110, settings.shopName ? 365 : 310);
+    ctx.fillStyle = '#53645a';
+    ctx.font = '32px Arial';
+    ctx.fillText(formatShareDate(getFinishedDayDateString(day)), 110, settings.shopName ? 365 : 310);
 
     rounded(95, 425, 890, 400, 42, '#eaf8e8');
-    ctx.fillStyle = '#287e39'; ctx.font = 'bold 36px Arial';
-    ctx.textAlign = 'center'; ctx.fillText('RECETTE TOTALE', 540, 510);
-    ctx.fillStyle = '#101712'; ctx.font = 'bold 108px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#287e39';
+    ctx.font = 'bold 36px Arial';
+    ctx.fillText('RECETTE TOTALE', 540, 510);
+    ctx.fillStyle = '#101712';
+    ctx.font = 'bold 108px Arial';
     ctx.fillText(formatFCFA(day.total), 540, 650);
-    ctx.strokeStyle = '#b7dfb9'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(165, 700); ctx.lineTo(915, 700); ctx.stroke();
+    ctx.strokeStyle = '#b7dfb9';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(165, 700);
+    ctx.lineTo(915, 700);
+    ctx.stroke();
 
-    const count = day.history.length;
-    const average = getDayAverage(day);
-    ctx.fillStyle = '#53645a'; ctx.font = 'bold 30px Arial';
+    ctx.fillStyle = '#53645a';
+    ctx.font = 'bold 30px Arial';
     ctx.fillText("NOMBRE D'ENCAISSEMENTS", 330, 765);
     ctx.fillText('MONTANT MOYEN', 750, 765);
-    ctx.fillStyle = '#142019'; ctx.font = 'bold 58px Arial';
-    ctx.fillText(formatNumber(count), 330, 835);
-    ctx.fillText(formatFCFA(average), 750, 835);
+    ctx.fillStyle = '#142019';
+    ctx.font = 'bold 58px Arial';
+    ctx.fillText(formatNumber(day.history.length), 330, 835);
+    ctx.fillText(formatFCFA(getDayAverage(day)), 750, 835);
 
     const saved = state.days.find((entry) => entry.id === day.id);
     const started = day.startedAt || saved?.startedAt;
     const ended = saved?.finishedAt;
-    ctx.fillStyle = '#53645a'; ctx.font = '30px Arial';
+    ctx.fillStyle = '#53645a';
+    ctx.font = '30px Arial';
     if (started || ended) {
       ctx.fillText(`Début : ${started ? timeFormatter.format(new Date(started)) : '—'}     Fin : ${ended ? timeFormatter.format(new Date(ended)) : '—'}`, 540, 960);
     }
-    ctx.fillStyle = '#6b7c70'; ctx.font = '26px Arial';
+    ctx.fillStyle = '#6b7c70';
+    ctx.font = '26px Arial';
     ctx.fillText('Merci pour votre confiance !', 540, 1160);
     ctx.textAlign = 'start';
 
-    canvas.toBlob((blob) => {
-      if (!blob) {
-        showShareMessage("La création de l'image a échoué.", 'error');
-        return;
-      }
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `ma-recette-${getFinishedDayDateString(day)}.png`;
-      document.body.append(link); link.click(); link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+    return await new Promise((resolve, reject) => {
+      canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("La création de l'image a échoué.")), 'image/png');
+    });
+  }
+
+  function downloadPngBlob(blob, day) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `ma-recette-${getFinishedDayDateString(day)}.png`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  async function downloadSummaryPng() {
+    const day = state.currentDay;
+    if (!day || day.status !== 'finished') return;
+    try {
+      downloadPngBlob(await createSummaryPngBlob(day), day);
       showShareMessage('Image PNG enregistrée.', 'success');
-    }, 'image/png');
+    } catch (error) {
+      showShareMessage(error?.message || "Impossible de créer l'image PNG.", 'error');
+    }
+  }
+
+  async function shareSummary() {
+    const day = state.currentDay;
+    if (!day || day.status !== 'finished' || shareInProgress) return;
+
+    shareInProgress = true;
+    clearShareMessage();
+    const title = `Ma Recette — ${formatShareDate(getFinishedDayDateString(day))}`;
+
+    try {
+      const blob = await createSummaryPngBlob(day);
+      const file = new File([blob], `ma-recette-${getFinishedDayDateString(day)}.png`, { type: 'image/png' });
+      if (typeof navigator.share === 'function' && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title });
+        showShareMessage('Image PNG partagée.', 'success');
+        announce('Image PNG partagée.');
+      } else {
+        downloadPngBlob(blob, day);
+        showShareMessage("Le partage d'image n'est pas disponible ici : le PNG a été téléchargé pour être partagé.", 'success');
+        announce('Image PNG téléchargée pour être partagée.');
+      }
+    } catch (error) {
+      if (error?.name === 'AbortError') {
+        announce('Partage annulé.');
+      } else {
+        showShareMessage(error?.message || "Impossible de partager l'image PNG.", 'error');
+        announce("Impossible de partager l'image PNG.");
+      }
+    } finally {
+      shareInProgress = false;
+    }
   }
 
   /* ---------- Affichage de Journée terminée ---------- */
@@ -1816,14 +1817,6 @@
     summaryTotal.textContent = totalText;
     setFitVariable(summaryTotal, '--summary-total-size', totalText, 19.5, 90);
     summaryZeroNote.hidden = day.total !== 0;
-    const summaryTiming = document.getElementById('summaryTiming');
-    if (summaryTiming) {
-      const saved = state.days.find((entry) => entry.id === day.id);
-      const started = day.startedAt || saved?.startedAt;
-      const ended = saved?.finishedAt;
-      const dateText = formatShareDate(getFinishedDayDateString(day));
-      summaryTiming.textContent = `${dateText}${started ? ` · Début ${timeFormatter.format(new Date(started))}` : ''}${ended ? ` · Fin ${timeFormatter.format(new Date(ended))}` : ''}`;
-    }
 
     const count = day.history.length;
     const countText = formatNumber(count);
@@ -2055,9 +2048,9 @@
       dateLabel.textContent = dateText.charAt(0).toUpperCase() + dateText.slice(1);
       const timeLabel = document.createElement('span');
       timeLabel.className = 'all-days-time';
-      const startText = Number.isFinite(day.startedAt) ? timeFormatter.format(new Date(day.startedAt)) : null;
-      const endText = Number.isFinite(day.finishedAt) ? timeFormatter.format(new Date(day.finishedAt)) : null;
-      timeLabel.textContent = startText && endText ? `${startText} – ${endText}` : (endText || 'Journée terminée');
+      timeLabel.textContent = Number.isFinite(day.finishedAt)
+        ? timeFormatter.format(new Date(day.finishedAt))
+        : 'Journée terminée';
       info.append(dateLabel, timeLabel);
       const amount = document.createElement('strong');
       amount.className = 'all-days-amount';
@@ -2257,7 +2250,6 @@
       total: 0,
       history: [],
       status: 'active',
-      startedAt: Date.now(),
     };
 
     statsOpen = false;
@@ -2366,7 +2358,6 @@
         total: day.total,
         history: day.history.slice(),
         ...(Array.isArray(day.historyTimes) ? { historyTimes: day.historyTimes.slice() } : {}),
-        ...(Number.isSafeInteger(day.startedAt) ? { startedAt: day.startedAt } : {}),
         finishedAt: Date.now(),
       });
     }

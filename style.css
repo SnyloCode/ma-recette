@@ -3467,9 +3467,3 @@ body.is-modal-open {
   .all-days-total-card { padding: 10px 12px; }
   .all-days-row { min-height: 60px; padding: 8px 10px; }
 }
-
-
-/* Horaires de début/fin et export PNG */
-.summary-timing { margin: 6px 0 12px; color: #52645a; font-size: .82rem; font-weight: 700; text-align: center; }
-#downloadPngBtn { background: #eaf8e8; color: #1d7833; border: 1px solid #c9e8ca; }
-.all-days-time { font-variant-numeric: tabular-nums; }
