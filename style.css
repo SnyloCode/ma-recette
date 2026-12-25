@@ -137,6 +137,7 @@ button:focus-visible {
 }
 
 .home-screen:focus,
+.stats-screen:focus,
 .main:focus,
 .summary-screen:focus {
   outline: none;
@@ -220,6 +221,20 @@ button:focus-visible {
   font-size: clamp(0.78rem, 3.4cqw, 0.92rem);
   font-weight: 600;
   line-height: 1.35;
+}
+
+.home-actions {
+  flex: none;
+  width: 100%;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(9px, 1.8dvh, 14px);
+}
+
+.home-stats-btn svg {
+  color: #2a9640;
 }
 
 .start-day-btn {
@@ -1014,6 +1029,173 @@ button:focus-visible {
   stroke-linejoin: round;
 }
 
+/* ---------- Graphique des 7 derniers jours ---------- */
+
+.stats-screen {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 2.6dvh, 20px);
+  padding-top: clamp(8px, 2dvh, 18px);
+  padding-bottom: clamp(4px, 1.4dvh, 12px);
+}
+
+.stats-actions {
+  flex: none;
+  width: 100%;
+  max-width: 420px;
+}
+
+.week-chart-card {
+  container-type: inline-size;
+  flex: none;
+  width: 100%;
+  max-width: 420px;
+  padding: clamp(12px, 3.4vw, 18px) clamp(12px, 3.6vw, 20px)
+    clamp(10px, 2.6vw, 15px);
+  border: 1.5px solid #e2ece5;
+  border-radius: clamp(20px, 6.4vw, 28px);
+  background: #ffffff;
+  box-shadow: 0 4px 14px rgba(31, 80, 46, 0.05);
+  text-align: left;
+}
+
+.week-chart-heading {
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, 2.2cqw, 10px);
+  margin-bottom: clamp(7px, 2.2cqw, 12px);
+}
+
+.week-chart-icon {
+  flex: none;
+  width: clamp(18px, 5.4cqw, 24px);
+  height: auto;
+}
+
+.week-chart-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(0.95rem, 4.2cqw, 1.18rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.week-bars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.week-bar {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 clamp(1px, 0.8cqw, 5px);
+}
+
+.week-bar-value {
+  max-width: 100%;
+  color: #16231b;
+  font-size: clamp(0.56rem, 2.55cqw, 0.78rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.week-bar-value[data-size="sm"] {
+  font-size: clamp(0.5rem, 2.25cqw, 0.68rem);
+}
+
+.week-bar-value[data-size="xs"] {
+  font-size: clamp(0.46rem, 2cqw, 0.6rem);
+  letter-spacing: -0.03em;
+}
+
+.week-bar-track {
+  width: 100%;
+  height: clamp(64px, 9dvh, 96px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  margin-top: clamp(3px, 1cqw, 5px);
+  border-bottom: 1.5px solid #d6e7d9;
+}
+
+.week-bar-fill {
+  display: block;
+  width: min(66%, 34px);
+  min-height: 5px;
+  border-radius: 8px 8px 2px 2px;
+  background: linear-gradient(180deg, #8edb9a 0%, #5fc477 100%);
+  transition: height 0.25s ease;
+}
+
+.week-bar.is-zero .week-bar-fill {
+  min-height: 0;
+  background: transparent;
+}
+
+.week-bar-day {
+  margin-top: clamp(3px, 1.2cqw, 6px);
+  color: #5d6a62;
+  font-size: clamp(0.62rem, 2.9cqw, 0.82rem);
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.week-bar.is-today .week-bar-day {
+  color: #142019;
+  font-weight: 800;
+}
+
+.week-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: clamp(7px, 2cqw, 11px);
+  padding-top: clamp(7px, 2cqw, 11px);
+  border-top: 1.5px solid #e4ede6;
+}
+
+.week-total {
+  min-width: 0;
+  padding: 0 clamp(3px, 1.2cqw, 8px);
+  text-align: center;
+}
+
+.week-total + .week-total {
+  border-left: 1.5px solid #e4ede6;
+}
+
+.week-total-label {
+  margin: 0;
+  color: #4a5c50;
+  font-size: clamp(0.63rem, 2.7cqw, 0.78rem);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.week-total-value {
+  max-width: 100%;
+  margin: clamp(2px, 0.8cqw, 5px) 0 0;
+  color: #0b100d;
+  font-size: clamp(0.5rem, var(--week-total-size, 7.4cqw), 1.15rem);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
 /* ---------- Confirmation de fin de journée ---------- */
 
 .confirm-overlay[hidden] {
@@ -1567,6 +1749,10 @@ button:focus-visible {
     padding: 11px 16px 10px;
   }
 
+  .home-actions {
+    gap: 8px;
+  }
+
   .home-trophy {
     width: clamp(54px, 17cqw, 80px);
   }
@@ -1639,7 +1825,8 @@ button:focus-visible {
     width: 16px;
   }
 
-  .summary-screen {
+  .summary-screen,
+  .stats-screen {
     gap: 8px;
     padding-top: 4px;
     padding-bottom: 0;
@@ -1651,6 +1838,42 @@ button:focus-visible {
 
   .summary-divider {
     margin: 7px 0;
+  }
+
+  .week-chart-card {
+    padding: 10px 14px 9px;
+    border-radius: 20px;
+  }
+
+  .week-chart-heading {
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+
+  .week-chart-icon {
+    width: 18px;
+  }
+
+  .week-chart-title {
+    font-size: 0.96rem;
+  }
+
+  .week-bar-track {
+    height: 56px;
+    margin-top: 3px;
+  }
+
+  .week-bar-day {
+    margin-top: 3px;
+  }
+
+  .week-totals {
+    margin-top: 6px;
+    padding-top: 6px;
+  }
+
+  .week-total-value {
+    font-size: clamp(0.5rem, var(--week-total-size, 6.6cqw), 1rem);
   }
 
   .summary-actions {
@@ -1756,6 +1979,17 @@ button:focus-visible {
   .home-record-hint {
     margin-top: 3px;
     font-size: 0.74rem;
+  }
+
+  .home-actions {
+    flex: 1 1 0;
+    max-width: 300px;
+    gap: 8px;
+  }
+
+  .home-actions .start-day-btn {
+    flex: none;
+    width: 100%;
   }
 
   .start-day-btn {
@@ -1898,7 +2132,8 @@ button:focus-visible {
   }
 
   /* Écran Journée terminée en paysage : carte compacte, boutons sur une ligne. */
-  .summary-screen {
+  .summary-screen,
+  .stats-screen {
     gap: 6px;
     padding-top: 2px;
     padding-bottom: 0;
@@ -1908,6 +2143,66 @@ button:focus-visible {
     max-width: 560px;
     padding: 7px 16px 8px;
     border-radius: 20px;
+  }
+
+  /* Graphique compact en paysage (le défilement vertical reste possible). */
+  .week-chart-card {
+    max-width: 560px;
+    padding: 9px 16px;
+    border-radius: 20px;
+  }
+
+  .week-chart-heading {
+    gap: 7px;
+    margin-bottom: 4px;
+  }
+
+  .week-chart-icon {
+    width: 19px;
+  }
+
+  .week-chart-title {
+    font-size: 1rem;
+  }
+
+  .week-bar-value {
+    font-size: clamp(0.56rem, 2.2cqw, 0.68rem);
+  }
+
+  .week-bar-value[data-size="sm"] {
+    font-size: clamp(0.5rem, 2cqw, 0.62rem);
+  }
+
+  .week-bar-value[data-size="xs"] {
+    font-size: clamp(0.46rem, 1.8cqw, 0.56rem);
+  }
+
+  .week-bar-track {
+    height: clamp(38px, 12dvh, 50px);
+    margin-top: 2px;
+  }
+
+  .week-bar-day {
+    margin-top: 3px;
+    font-size: clamp(0.6rem, 2.6cqw, 0.74rem);
+  }
+
+  .week-totals {
+    margin-top: 5px;
+    padding-top: 5px;
+  }
+
+  .week-total-label {
+    font-size: 0.68rem;
+  }
+
+  .week-total-value {
+    margin-top: 1px;
+    font-size: clamp(0.55rem, var(--week-total-size, 6.2cqw), 0.92rem);
+  }
+
+  .stats-actions {
+    max-width: 560px;
   }
 
   .summary-heading {

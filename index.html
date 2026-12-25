@@ -57,15 +57,26 @@
           <p class="home-record-hint" id="homeRecordHint">Terminez une journée pour établir un record.</p>
         </div>
 
-        <button class="start-day-btn" id="startDayBtn" type="button">
-          <svg class="start-day-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-            <path d="M18 11.5v25l19-12.5-19-12.5Z" fill="currentColor"/>
-          </svg>
-          <span class="start-day-copy">
-            <span>Commencer</span>
-            <span>la journée</span>
-          </span>
-        </button>
+        <div class="home-actions">
+          <button class="start-day-btn" id="startDayBtn" type="button">
+            <svg class="start-day-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+              <path d="M18 11.5v25l19-12.5-19-12.5Z" fill="currentColor"/>
+            </svg>
+            <span class="start-day-copy">
+              <span>Commencer</span>
+              <span>la journée</span>
+            </span>
+          </button>
+
+          <button class="finish-day-btn home-stats-btn" id="openStatsBtn" type="button">
+            <svg class="home-stats-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <rect x="3" y="13" width="4.6" height="8" rx="1.4" fill="currentColor"/>
+              <rect x="9.7" y="8.5" width="4.6" height="12.5" rx="1.4" fill="currentColor"/>
+              <rect x="16.4" y="3.5" width="4.6" height="17.5" rx="1.4" fill="currentColor"/>
+            </svg>
+            <span>Mes statistiques</span>
+          </button>
+        </div>
       </div>
 
       <div class="home-illustration" aria-hidden="true">
@@ -93,6 +104,40 @@
           <path d="M126 22h18l3 37h-19Z" fill="#eaf7ea"/>
           <path d="M34 59h144v8a10 10 0 0 1-10 10H44a10 10 0 0 1-10-10v-8Z" fill="#39ad52"/>
         </svg>
+      </div>
+    </section>
+
+    <!-- Écran Mes statistiques -->
+    <section class="stats-screen" id="statsScreen" aria-labelledby="statsTitle" tabindex="-1" hidden>
+      <div class="week-chart-card stats-card">
+        <div class="week-chart-heading">
+          <svg class="week-chart-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <rect x="2.5" y="13" width="5" height="8.5" rx="1.4" fill="#58bb62"/>
+            <rect x="9.5" y="8" width="5" height="13.5" rx="1.4" fill="#58bb62"/>
+            <rect x="16.5" y="2.5" width="5" height="19" rx="1.4" fill="#58bb62"/>
+          </svg>
+          <h2 class="week-chart-title" id="statsTitle">Vos 7 derniers jours</h2>
+        </div>
+        <ol class="week-bars" role="list" aria-labelledby="statsTitle"></ol>
+        <div class="week-totals">
+          <div class="week-total">
+            <p class="week-total-label">Total des 7 jours</p>
+            <p class="week-total-value" data-week-total>0 F</p>
+          </div>
+          <div class="week-total">
+            <p class="week-total-label">Meilleur jour</p>
+            <p class="week-total-value" data-week-best>Aucun</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats-actions">
+        <button class="summary-close-btn stats-back-btn" id="closeStatsBtn" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M19 12H5M11 6l-6 6 6 6"/>
+          </svg>
+          <span>Retour</span>
+        </button>
       </div>
     </section>
 
@@ -208,6 +253,28 @@
             <span id="summaryDiffText">0 F</span>
           </p>
           <p class="summary-old-record" id="summaryOldRecord"></p>
+        </div>
+      </div>
+
+      <div class="week-chart-card summary-week-card">
+        <div class="week-chart-heading">
+          <svg class="week-chart-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <rect x="2.5" y="13" width="5" height="8.5" rx="1.4" fill="#58bb62"/>
+            <rect x="9.5" y="8" width="5" height="13.5" rx="1.4" fill="#58bb62"/>
+            <rect x="16.5" y="2.5" width="5" height="19" rx="1.4" fill="#58bb62"/>
+          </svg>
+          <h2 class="week-chart-title" id="summaryWeekTitle">Vos 7 derniers jours</h2>
+        </div>
+        <ol class="week-bars" role="list" aria-labelledby="summaryWeekTitle"></ol>
+        <div class="week-totals">
+          <div class="week-total">
+            <p class="week-total-label">Total des 7 jours</p>
+            <p class="week-total-value" data-week-total>0 F</p>
+          </div>
+          <div class="week-total">
+            <p class="week-total-label">Meilleur jour</p>
+            <p class="week-total-value" data-week-best>Aucun</p>
+          </div>
         </div>
       </div>
 

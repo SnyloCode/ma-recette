@@ -14,6 +14,61 @@
   const formatNumber = (value) => numberFormatter.format(value);
   const formatFCFA = (value) => `${formatNumber(value)} F`;
 
+  const SHORT_WEEKDAYS = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
+  const LONG_WEEKDAYS = [
+    'Dimanche',
+    'Lundi',
+    'Mardi',
+    'Mercredi',
+    'Jeudi',
+    'Vendredi',
+    'Samedi',
+  ];
+  const SHORT_AMOUNT_UNITS = [
+    { value: 1e15, suffix: 'Bd' },
+    { value: 1e12, suffix: 'Bn' },
+    { value: 1e9, suffix: 'Md' },
+    { value: 1e6, suffix: 'M' },
+    { value: 1e3, suffix: 'k' },
+  ];
+
+  /** Arrondit un montant à une décimale et retire « ,0 » si le résultat est entier. */
+  function formatScaledAmount(scaled) {
+    if (Number.isInteger(scaled)) {
+      return String(scaled);
+    }
+
+    return scaled.toFixed(1).replace('.', ',');
+  }
+
+  /** Format court pour le graphique : 850, 2,2k, 77,5k… */
+  function formatShortAmount(value) {
+    if (value < 1000) {
+      return String(Math.round(value));
+    }
+
+    for (let index = 0; index < SHORT_AMOUNT_UNITS.length; index++) {
+      const unit = SHORT_AMOUNT_UNITS[index];
+
+      if (value < unit.value) {
+        continue;
+      }
+
+      let scaled = Math.round((value / unit.value) * 10) / 10;
+
+      // 999 950 arrondi à 1 000k devient plus lisible en 1M.
+      if (scaled >= 1000 && index > 0) {
+        const nextUnit = SHORT_AMOUNT_UNITS[index - 1];
+        scaled = Math.round((value / nextUnit.value) * 10) / 10;
+        return `${formatScaledAmount(scaled)}${nextUnit.suffix}`;
+      }
+
+      return `${formatScaledAmount(scaled)}${unit.suffix}`;
+    }
+
+    return formatScaledAmount(value);
+  }
+
   const isValidAmount = (value) => Number.isSafeInteger(value) && value > 0;
   const isValidId = (value) =>
     typeof value === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(value);
@@ -303,6 +358,14 @@
   const homeRecordValue = document.getElementById('homeRecordValue');
   const homeRecordHint = document.getElementById('homeRecordHint');
   const startDayBtn = document.getElementById('startDayBtn');
+  const openStatsBtn = document.getElementById('openStatsBtn');
+
+  // Écran Mes statistiques
+  const statsScreen = document.getElementById('statsScreen');
+  const closeStatsBtn = document.getElementById('closeStatsBtn');
+  const weekChartCards = Array.from(
+    document.querySelectorAll('.week-chart-card')
+  );
 
   // Écran principal
   const dayScreen = document.getElementById('dayScreen');
@@ -366,6 +429,7 @@
   let lastFocusedBeforeKeypad = null;
   let finishConfirmOpen = false;
   let lastFocusedBeforeFinish = null;
+  let statsOpen = false;
   let liveMessageTimer = null;
 
   /* ---------- Journées et record ---------- */
@@ -395,7 +459,7 @@
 
   function currentScreenName() {
     if (!state.currentDay) {
-      return 'home';
+      return statsOpen ? 'stats' : 'home';
     }
 
     return state.currentDay.status === 'finished' ? 'summary' : 'main';
@@ -405,6 +469,7 @@
     const screen = currentScreenName();
 
     homeScreen.hidden = screen !== 'home';
+    statsScreen.hidden = screen !== 'stats';
     dayScreen.hidden = screen !== 'main';
     summaryScreen.hidden = screen !== 'summary';
     app.dataset.screen = screen;
@@ -584,11 +649,149 @@
     }
   }
 
+  /* ---------- Graphique des 7 derniers jours ---------- */
+
+  /**
+   * Sept jours du calendrier local, du plus ancien à aujourd'hui.
+   * Les journées terminées à la même date sont additionnées pour le graphique ;
+   * le record, lui, reste calculé sur chaque journée séparément.
+   */
+  function getWeekData(referenceDate = new Date()) {
+    const totalsByDate = new Map();
+
+    for (const day of state.days) {
+      totalsByDate.set(day.date, (totalsByDate.get(day.date) || 0) + day.total);
+    }
+
+    const week = [];
+
+    for (let offset = 6; offset >= 0; offset--) {
+      const date = new Date(
+        referenceDate.getFullYear(),
+        referenceDate.getMonth(),
+        referenceDate.getDate() - offset
+      );
+      const dateString = getTodayString(date);
+
+      week.push({
+        date: dateString,
+        weekday: date.getDay(),
+        total: totalsByDate.get(dateString) || 0,
+        isToday: offset === 0,
+      });
+    }
+
+    return week;
+  }
+
+  function parseWeekData() {
+    const week = getWeekData();
+    const total = week.reduce((sum, day) => sum + day.total, 0);
+    const maxTotal = week.reduce(
+      (best, day) => (day.total > best ? day.total : best),
+      0
+    );
+
+    // En cas d'égalité, le jour le plus récent est retenu.
+    let bestIndex = -1;
+
+    week.forEach((day, index) => {
+      if (
+        day.total > 0 &&
+        (bestIndex === -1 || day.total >= week[bestIndex].total)
+      ) {
+        bestIndex = index;
+      }
+    });
+
+    return {
+      week,
+      total,
+      maxTotal,
+      bestDay: bestIndex === -1 ? null : week[bestIndex],
+    };
+  }
+
+  function renderWeekCharts() {
+    const { week, total, maxTotal, bestDay } = parseWeekData();
+    const totalText = formatFCFA(total);
+    const bestText = bestDay
+      ? `${SHORT_WEEKDAYS[bestDay.weekday]} · ${formatFCFA(bestDay.total)}`
+      : 'Aucun';
+
+    for (const card of weekChartCards) {
+      const list = card.querySelector('.week-bars');
+      const totalValue = card.querySelector('[data-week-total]');
+      const bestValue = card.querySelector('[data-week-best]');
+
+      if (!list || !totalValue || !bestValue) {
+        continue;
+      }
+
+      const fragment = document.createDocumentFragment();
+
+      for (const day of week) {
+        const item = document.createElement('li');
+        item.className = 'week-bar';
+        item.classList.toggle('is-zero', day.total === 0);
+        item.classList.toggle('is-today', day.isToday);
+
+        const spoken = document.createElement('span');
+        spoken.className = 'sr-only';
+        spoken.textContent = `${LONG_WEEKDAYS[day.weekday]} : ${formatFCFA(
+          day.total
+        )}`;
+
+        const shortText = formatShortAmount(day.total);
+        const value = document.createElement('span');
+        value.className = 'week-bar-value';
+        value.setAttribute('aria-hidden', 'true');
+        value.textContent = shortText;
+
+        if (shortText.length >= 7) {
+          value.dataset.size = 'xs';
+        } else if (shortText.length >= 6) {
+          value.dataset.size = 'sm';
+        }
+
+        const track = document.createElement('span');
+        track.className = 'week-bar-track';
+        track.setAttribute('aria-hidden', 'true');
+
+        const fill = document.createElement('span');
+        fill.className = 'week-bar-fill';
+        const height =
+          maxTotal > 0 && day.total > 0
+            ? Math.max((day.total / maxTotal) * 100, 3)
+            : 0;
+        fill.style.height = `${height}%`;
+        track.append(fill);
+
+        const label = document.createElement('span');
+        label.className = 'week-bar-day';
+        label.setAttribute('aria-hidden', 'true');
+        label.textContent = SHORT_WEEKDAYS[day.weekday];
+
+        item.append(spoken, value, track, label);
+        fragment.append(item);
+      }
+
+      list.replaceChildren(fragment);
+
+      totalValue.textContent = totalText;
+      setFitVariable(totalValue, '--week-total-size', totalText, 7.6, 42);
+
+      bestValue.textContent = bestText;
+      setFitVariable(bestValue, '--week-total-size', bestText, 7.6, 42);
+    }
+  }
+
   function renderAll() {
     renderScreen();
     renderHome();
     renderMain();
     renderSummary();
+    renderWeekCharts();
   }
 
   function announce(message) {
@@ -666,6 +869,7 @@
       status: 'active',
     };
 
+    statsOpen = false;
     editMode = false;
     renderQuickMode();
     persistState();
@@ -782,6 +986,28 @@
 
     closeFinishConfirm({ restoreFocus: false });
     finishCurrentDay();
+  }
+
+  function openStats() {
+    if (state.currentDay || statsOpen) {
+      return;
+    }
+
+    statsOpen = true;
+    renderAll();
+    statsScreen.focus({ preventScroll: true });
+    announce('Statistiques des 7 derniers jours.');
+  }
+
+  function closeStats() {
+    if (!statsOpen) {
+      return;
+    }
+
+    statsOpen = false;
+    renderAll();
+    openStatsBtn.focus({ preventScroll: true });
+    announce("Retour à l'accueil.");
   }
 
   function closeSummary() {
@@ -1245,6 +1471,8 @@
   /* ---------- Écouteurs ---------- */
 
   startDayBtn.addEventListener('click', startNewDay);
+  openStatsBtn.addEventListener('click', openStats);
+  closeStatsBtn.addEventListener('click', closeStats);
   finishDayBtn.addEventListener('click', openFinishConfirm);
   finishCancelBtn.addEventListener('click', () => closeFinishConfirm());
   finishSubmitBtn.addEventListener('click', confirmFinishDay);
@@ -1320,6 +1548,12 @@
     }
 
     if (!keypadOpen) {
+      if (statsOpen && event.key === 'Escape') {
+        event.preventDefault();
+        closeStats();
+        return;
+      }
+
       if (editMode && event.key === 'Escape') {
         event.preventDefault();
         exitEditMode();
