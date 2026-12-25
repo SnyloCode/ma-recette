@@ -19,7 +19,7 @@ Améliorations incluses dans cette version :
 - heure de début mémorisée au démarrage
 - heure de fin déjà mémorisée et maintenant affichée avec l'heure de début
 - affichage des horaires dans l'historique des journées
-- bouton unique « Partager » : envoie directement le récapitulatif PNG via le menu de partage lorsque disponible; sinon télécharge le PNG automatiquement
+- bouton unique « Partager » pour la journée terminée et icône de partage (flèche) sur chaque ancienne journée : envoie directement le récapitulatif PNG via le menu de partage lorsque disponible; sinon télécharge le PNG automatiquement
 - le PNG comprend le logo Ma Recette, la recette totale, la date, le nombre d'encaissements, le montant moyen, les horaires et le nom de boutique s'il est renseigné
 - version du cache hors ligne incrémentée
 

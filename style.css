@@ -3433,6 +3433,15 @@ body.is-modal-open {
   text-align: left;
   cursor: pointer;
 }
+.all-days-row-actions { display: flex; align-items: center; gap: 6px; }
+.all-days-row-actions .all-days-row { flex: 1 1 auto; min-width: 0; }
+.all-days-share-btn {
+  display: grid; place-items: center; flex: 0 0 42px; width: 42px; height: 42px;
+  padding: 0; border: 0; border-radius: 13px; background: var(--green-tint);
+  color: var(--green-deep); cursor: pointer;
+}
+.all-days-share-btn:active { transform: scale(.96); }
+.all-days-share-btn svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .all-days-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .all-days-info strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.98rem; }
 .all-days-time { color: var(--muted); font-size: 0.85rem; }

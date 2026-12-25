@@ -1761,36 +1761,41 @@
     window.setTimeout(() => URL.revokeObjectURL(url), 1500);
   }
 
-  async function shareSummary() {
-    const day = state.currentDay;
-    if (!day || day.status !== 'finished' || shareInProgress) return;
-
+  async function shareDayAsPng(day, showFeedback = false) {
+    if (!day || shareInProgress) return;
     shareInProgress = true;
-    clearShareMessage();
-    const title = `Ma Recette — ${formatShareDate(getFinishedDayDateString(day))}`;
+    if (showFeedback) clearShareMessage();
+    const dateText = formatShareDate(getFinishedDayDateString(day));
+    const title = `Ma Recette — ${dateText}`;
 
     try {
       const blob = await createSummaryPngBlob(day);
       const file = new File([blob], `ma-recette-${getFinishedDayDateString(day)}.png`, { type: 'image/png' });
       if (typeof navigator.share === 'function' && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
         await navigator.share({ files: [file], title });
-        showShareMessage('Image PNG partagée.', 'success');
+        if (showFeedback) showShareMessage('Image PNG partagée.', 'success');
         announce('Image PNG partagée.');
       } else {
         downloadPngBlob(blob, day);
-        showShareMessage("Le partage d'image n'est pas disponible ici : le PNG a été téléchargé pour être partagé.", 'success');
+        if (showFeedback) showShareMessage("Le partage d'image n'est pas disponible ici : le PNG a été téléchargé pour être partagé.", 'success');
         announce('Image PNG téléchargée pour être partagée.');
       }
     } catch (error) {
       if (error?.name === 'AbortError') {
         announce('Partage annulé.');
       } else {
-        showShareMessage(error?.message || "Impossible de partager l'image PNG.", 'error');
+        if (showFeedback) showShareMessage(error?.message || "Impossible de partager l'image PNG.", 'error');
         announce("Impossible de partager l'image PNG.");
       }
     } finally {
       shareInProgress = false;
     }
+  }
+
+  async function shareSummary() {
+    const day = state.currentDay;
+    if (!day || day.status !== 'finished') return;
+    await shareDayAsPng(day, true);
   }
 
   /* ---------- Affichage de Journée terminée ---------- */
@@ -2050,6 +2055,17 @@
       chevron.textContent = '⌄';
       button.append(info, amount, chevron);
 
+      const shareButton = document.createElement('button');
+      shareButton.className = 'all-days-share-btn';
+      shareButton.type = 'button';
+      shareButton.setAttribute('aria-label', `Partager la journée du ${dateText} en image PNG`);
+      shareButton.title = 'Partager cette journée en image PNG';
+      shareButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 16V3m0 0L7 8m5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>';
+      shareButton.addEventListener('click', (event) => {
+        event.stopPropagation();
+        shareDayAsPng(day);
+      });
+
       const details = document.createElement('div');
       details.className = 'all-days-details';
       details.hidden = true;
@@ -2084,7 +2100,10 @@
         details.hidden = expanded;
         item.classList.toggle('is-expanded', !expanded);
       });
-      item.append(button, details);
+      const rowActions = document.createElement('div');
+      rowActions.className = 'all-days-row-actions';
+      rowActions.append(button, shareButton);
+      item.append(rowActions, details);
       fragment.append(item);
     }
     allDaysList.replaceChildren(fragment);
