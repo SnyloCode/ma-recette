@@ -243,8 +243,25 @@
         return null;
       }
 
+      const savedDay = { id, date, total };
+      if ('history' in rawDay) {
+        if (!Array.isArray(rawDay.history) || !rawDay.history.every(isValidAmount)) return null;
+        const historySum = rawDay.history.reduce((sum, amount) => sum + amount, 0);
+        if (historySum !== total) return null;
+        savedDay.history = rawDay.history.slice();
+      }
+      if ('historyTimes' in rawDay) {
+        const parsedTimes = parseHistoryTimes(rawDay.historyTimes, savedDay.history?.length ?? 0);
+        if (!parsedTimes.valid) return null;
+        savedDay.historyTimes = parsedTimes.times;
+      }
+      if ('finishedAt' in rawDay) {
+        if (!Number.isFinite(rawDay.finishedAt) || rawDay.finishedAt < 0 || rawDay.finishedAt > MAX_TIMESTAMP) return null;
+        savedDay.finishedAt = rawDay.finishedAt;
+      }
+
       dayIds.add(id);
-      days.push({ id, date, total });
+      days.push(savedDay);
     }
 
     let currentDay = null;
@@ -654,6 +671,15 @@
   // Écran Mes statistiques
   const statsScreen = document.getElementById('statsScreen');
   const closeStatsBtn = document.getElementById('closeStatsBtn');
+  const allDaysScreen = document.getElementById('allDaysScreen');
+  const closeAllDaysBtn = document.getElementById('closeAllDaysBtn');
+  const allDaysTotal = document.getElementById('allDaysTotal');
+  const allDaysCount = document.getElementById('allDaysCount');
+  const allDaysList = document.getElementById('allDaysList');
+  const allDaysEmpty = document.getElementById('allDaysEmpty');
+  const menuSettingsBtn = document.getElementById('menuSettingsBtn');
+  const menuAllDaysBtn = document.getElementById('menuAllDaysBtn');
+  const appOptionsMenu = document.getElementById('appOptionsMenu');
   const weekChartCards = Array.from(
     document.querySelectorAll('.week-chart-card')
   );
@@ -809,6 +835,8 @@
   let lastFocusedBeforeEraseConfirm = null;
   let shareInProgress = false;
   let statsOpen = false;
+  let allDaysOpen = false;
+  let allDaysReturnFocus = null;
   let liveMessageTimer = null;
 
   /* ---------- Journées et record ---------- */
@@ -837,6 +865,7 @@
   }
 
   function currentScreenName() {
+    if (allDaysOpen) return 'all-days';
     if (!state.currentDay) {
       return statsOpen ? 'stats' : 'home';
     }
@@ -849,6 +878,7 @@
 
     homeScreen.hidden = screen !== 'home';
     statsScreen.hidden = screen !== 'stats';
+    allDaysScreen.hidden = screen !== 'all-days';
     dayScreen.hidden = screen !== 'main';
     summaryScreen.hidden = screen !== 'summary';
     app.dataset.screen = screen;
@@ -1891,12 +1921,130 @@
     }
   }
 
+  const allDaysDateFormatter = new Intl.DateTimeFormat('fr-FR', {
+    weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'
+  });
+
+  function renderAllDays() {
+    const days = state.days.slice().sort((a, b) => {
+      const dateOrder = b.date.localeCompare(a.date);
+      if (dateOrder !== 0) return dateOrder;
+      return (b.finishedAt || 0) - (a.finishedAt || 0);
+    });
+    const total = days.reduce((sum, day) => sum + day.total, 0);
+    allDaysTotal.textContent = formatFCFA(total);
+    allDaysCount.textContent = `${formatNumber(days.length)} journée${days.length > 1 ? 's' : ''} enregistrée${days.length > 1 ? 's' : ''}`;
+    allDaysEmpty.hidden = days.length !== 0;
+    allDaysList.hidden = days.length === 0;
+    const fragment = document.createDocumentFragment();
+
+    for (const day of days) {
+      const item = document.createElement('li');
+      item.className = 'all-days-item';
+      const button = document.createElement('button');
+      button.className = 'all-days-row';
+      button.type = 'button';
+      button.setAttribute('aria-expanded', 'false');
+      const date = new Date(`${day.date}T12:00:00`);
+      const dateText = allDaysDateFormatter.format(date).replace('.', '.');
+      const info = document.createElement('span');
+      info.className = 'all-days-info';
+      const dateLabel = document.createElement('strong');
+      dateLabel.textContent = dateText.charAt(0).toUpperCase() + dateText.slice(1);
+      const timeLabel = document.createElement('span');
+      timeLabel.className = 'all-days-time';
+      timeLabel.textContent = Number.isFinite(day.finishedAt)
+        ? timeFormatter.format(new Date(day.finishedAt))
+        : 'Journée terminée';
+      info.append(dateLabel, timeLabel);
+      const amount = document.createElement('strong');
+      amount.className = 'all-days-amount';
+      amount.textContent = formatFCFA(day.total);
+      const chevron = document.createElement('span');
+      chevron.className = 'all-days-chevron';
+      chevron.setAttribute('aria-hidden', 'true');
+      chevron.textContent = '⌄';
+      button.append(info, amount, chevron);
+
+      const details = document.createElement('div');
+      details.className = 'all-days-details';
+      details.hidden = true;
+      if (Array.isArray(day.history) && day.history.length) {
+        const detailHeading = document.createElement('p');
+        detailHeading.className = 'all-days-detail-heading';
+        detailHeading.textContent = `${formatNumber(day.history.length)} encaissement${day.history.length > 1 ? 's' : ''}`;
+        const entries = document.createElement('ol');
+        entries.className = 'all-days-entries';
+        day.history.forEach((entry, index) => {
+          const row = document.createElement('li');
+          const entryTime = document.createElement('span');
+          entryTime.textContent = Array.isArray(day.historyTimes) && Number.isFinite(day.historyTimes[index])
+            ? timeFormatter.format(new Date(day.historyTimes[index]))
+            : `Encaissement ${index + 1}`;
+          const entryAmount = document.createElement('strong');
+          entryAmount.textContent = formatFCFA(entry);
+          row.append(entryTime, entryAmount);
+          entries.append(row);
+        });
+        details.append(detailHeading, entries);
+      } else {
+        const unavailable = document.createElement('p');
+        unavailable.className = 'all-days-detail-unavailable';
+        unavailable.textContent = 'Le détail des encaissements n’est pas disponible pour cette ancienne journée.';
+        details.append(unavailable);
+      }
+
+      button.addEventListener('click', () => {
+        const expanded = button.getAttribute('aria-expanded') === 'true';
+        button.setAttribute('aria-expanded', String(!expanded));
+        details.hidden = expanded;
+        item.classList.toggle('is-expanded', !expanded);
+      });
+      item.append(button, details);
+      fragment.append(item);
+    }
+    allDaysList.replaceChildren(fragment);
+  }
+
+  function openAllDays() {
+    if (settingsOpen || keypadOpen || finishConfirmOpen || historyOpen || historyConfirmOpen) return;
+    allDaysReturnFocus = openSettingsBtn;
+    allDaysOpen = true;
+    closeOptionsMenu();
+    clearBackupMessage();
+    renderAll();
+    allDaysScreen.focus({ preventScroll: true });
+    announce('Historique de toutes les journées.');
+  }
+
+  function closeAllDays() {
+    if (!allDaysOpen) return;
+    allDaysOpen = false;
+    renderAll();
+    const target = allDaysReturnFocus instanceof HTMLElement ? allDaysReturnFocus : openSettingsBtn;
+    allDaysReturnFocus = null;
+    target.focus({ preventScroll: true });
+    announce('Retour à l’écran précédent.');
+  }
+
+  function closeOptionsMenu() {
+    appOptionsMenu.hidden = true;
+    openSettingsBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  function toggleOptionsMenu() {
+    const willOpen = appOptionsMenu.hidden;
+    appOptionsMenu.hidden = !willOpen;
+    openSettingsBtn.setAttribute('aria-expanded', String(willOpen));
+  }
+
   function renderAll() {
     renderScreen();
     renderHome();
     renderMain();
     renderSummary();
     renderWeekCharts();
+    renderAllDays();
   }
 
   function announce(message) {
@@ -2113,6 +2261,9 @@
         id: day.id,
         date: getTodayString(),
         total: day.total,
+        history: day.history.slice(),
+        ...(Array.isArray(day.historyTimes) ? { historyTimes: day.historyTimes.slice() } : {}),
+        finishedAt: Date.now(),
       });
     }
 
@@ -2631,6 +2782,13 @@
   startDayBtn.addEventListener('click', startNewDay);
   openStatsBtn.addEventListener('click', openStats);
   closeStatsBtn.addEventListener('click', closeStats);
+  closeAllDaysBtn.addEventListener('click', closeAllDays);
+  openSettingsBtn.addEventListener('click', toggleOptionsMenu);
+  menuSettingsBtn.addEventListener('click', () => { closeOptionsMenu(); openSettings(); });
+  menuAllDaysBtn.addEventListener('click', openAllDays);
+  document.addEventListener('click', (event) => {
+    if (!appOptionsMenu.hidden && !event.target.closest('.topbar-menu-wrap')) closeOptionsMenu();
+  });
   backupBtn.addEventListener('click', downloadBackup);
   restoreBtn.addEventListener('click', () => {
     if (
@@ -2841,6 +2999,8 @@
     }
 
     if (!keypadOpen) {
+      if (allDaysOpen && event.key === 'Escape') { event.preventDefault(); closeAllDays(); return; }
+      if (!appOptionsMenu.hidden && event.key === 'Escape') { event.preventDefault(); closeOptionsMenu(); openSettingsBtn.focus(); return; }
       if (statsOpen && event.key === 'Escape') {
         event.preventDefault();
         closeStats();
@@ -2951,7 +3111,6 @@
     showBackupMessage('Toutes les données ont été effacées.');
   }
 
-  openSettingsBtn.addEventListener('click', openSettings);
   closeSettingsBtn.addEventListener('click', closeSettings);
   settingsOverlay.addEventListener('click', (event) => {
     if (event.target === settingsOverlay) {
